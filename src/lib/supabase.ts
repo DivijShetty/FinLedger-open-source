@@ -61,12 +61,33 @@ export function resolveSupabaseConfig(env: SupabaseEnv): {
   return { url, publishableKey };
 }
 
+// The editor broker exists only for Lovable preview embeds; every other origin
+// (production, localhost) uses the browser's default localStorage session.
+const PREVIEW_ZONES = [
+  "lovableproject.com",
+  "lovableproject-dev.com",
+  "lovable.app",
+  "gpt-eng.com",
+  "gptengineer.run",
+];
+
+function authStorage() {
+  if (typeof window === "undefined") return undefined;
+  const host = window.location.hostname;
+  return PREVIEW_ZONES.some((zone) => host === zone || host.endsWith("." + zone))
+    ? brokeredPreviewStorage()
+    : undefined;
+}
+
 const { url, publishableKey } = resolveSupabaseConfig(import.meta.env as SupabaseEnv);
 
 export const supabase = createClient<Database>(url, publishableKey, {
   auth: {
-    storage: brokeredPreviewStorage(),
+    storage: authStorage(),
     persistSession: true,
     autoRefreshToken: true,
+    // PKCE keeps tokens out of the URL; the callback carries a one-time code.
+    flowType: "pkce",
+    detectSessionInUrl: true,
   },
 });

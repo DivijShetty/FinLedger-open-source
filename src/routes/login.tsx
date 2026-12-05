@@ -50,7 +50,7 @@ function LoginPage() {
     setError(null);
     const { error: err } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: window.location.origin },
+      options: { redirectTo: window.location.origin + "/login" },
     });
     if (err) {
       setError(
