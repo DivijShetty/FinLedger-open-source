@@ -33,24 +33,34 @@ All 16 replay cleanly on a disposable Postgres 17 (67/67 integration checks,
 F08-C). None deletes or rewrites ledger rows; F02-M only inserts an active
 membership for each existing profile.
 
-## 1. Backup (before any production change) [owner]
+## 1. Backup status (already verified)
 
-F02-D Stage B, existing procedure only:
+Daily run `47351223590` and checkpoint run `47351697954` completed with object
+and SHA-256 verification. No empty-bucket prerequisite remains.
 
-1. R2 bucket listing is empty and an unauthenticated GET returns 403.
-2. The age recipient derived from the private identity equals the
-   `AGE_RECIPIENT_BACKUP` secret.
-3. Run the `backup` workflow (`workflow_dispatch`) once; confirm five objects
-   and matching hashes are recorded.
+Still outstanding:
 
-## 2. Preflight (read-only, already captured by agent)
+1. **Recovery verification** — restore the checkpoint dump into a disposable
+   project with the existing manual recovery procedure and compare the
+   fingerprint. This is the only execution step left before migrations.
+2. **Freshness** — re-run the `daily/` backup workflow immediately before the
+   approved migration batch (or confirm the latest daily run is under 24 hours
+   old at apply time).
 
-- Migration history: exactly the five versions above.
+## 2. Preflight (read-only, verified by agent on 2026-12-05)
+
+- Migration history: exactly the five versions above; each matches the repo
+  file of the same version, so `db push` applies the 16 pending files as a
+  normal forward migration (no baseline edit, no history rewrite).
 - Row counts: profiles 1, accounts 1, categories 20, transactions 3,
   transaction_entries 3, app_allowlist 1. Any change means the live app wrote
   data after this snapshot — re-record before proceeding.
 - No `app_config`, `app_memberships`, budgets/loans/investments/goals tables or
-  `delete_my_account` function exist yet.
+  `delete_my_account` function exist yet; base schema objects used by
+  later migrations (`onboarding_completed_at`, `refund_of_id`,
+  `account_balances`) are present.
+- Git: `main` is 12 commits ahead of `origin/main` and a fast-forward
+  (`origin/main` is an ancestor). No history rewrite involved.
 
 ## 3. Approval gate [owner]
 
@@ -62,7 +72,8 @@ registration stays disabled regardless of these approvals.
 
 ```bash
 supabase link --project-ref <operational-ref>
-supabase db push          # applies the 16 files in order
+supabase db push --dry-run   # expect exactly the 16 pending files
+supabase db push
 ```
 
 Expected: `CREATE EVENT TRIGGER` in `20261204180000` is skipped on hosted
