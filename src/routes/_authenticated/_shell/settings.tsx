@@ -234,6 +234,7 @@ function SettingsPage() {
   const [currency, setCurrency] = useState(savedCurrency);
   const [dateFormat, setDateFormat] = useState<DateFormat>(savedDateFormat);
   const [timeFormat, setTimeFormat] = useState<TimeFormat>(savedTimeFormat);
+  const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
     initInstallPrompt();
@@ -320,9 +321,16 @@ function SettingsPage() {
   });
 
   async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
     await qc.cancelQueries();
     qc.clear();
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({ scope: "global" });
+    if (error) {
+      toast.error(error.message || "Couldn't sign out. Try again.");
+      setSigningOut(false);
+      return;
+    }
     navigate({ to: "/login", replace: true });
   }
 
@@ -706,8 +714,8 @@ function SettingsPage() {
           </div>
 
           <div className="mt-4 flex justify-end">
-            <Button variant="outline" onClick={signOut}>
-              Sign out
+            <Button variant="outline" onClick={signOut} disabled={signingOut}>
+              {signingOut ? "Signing out…" : "Sign out"}
             </Button>
           </div>
         </section>
