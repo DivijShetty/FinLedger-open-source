@@ -64,8 +64,8 @@ export function LoansPanel({ userId, tz }: { userId: string; tz: string }) {
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          Each loan is a liability account. Its balance falls only when you allocate principal from
-          a recorded repayment.
+          See what you owe, your monthly payment and the next due date. Record payments as you make
+          them.
         </p>
         <Button onClick={() => setAdding(true)}>
           <Plus className="size-4" /> Add loan
@@ -76,8 +76,8 @@ export function LoansPanel({ userId, tz }: { userId: string; tz: string }) {
         <div className="rounded-xl border border-dashed p-8 text-center">
           <p className="text-sm font-medium">No loans yet</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-            Add a loan with its current outstanding balance and terms. Repayments are recorded
-            against the linked liability account, never as income or spending of the principal.
+            Add the outstanding balance, interest rate and monthly payment. Then record each payment
+            to keep the balance up to date.
           </p>
           <Button className="mt-3" onClick={() => setAdding(true)}>
             <Plus className="size-4" /> Add your first loan
@@ -90,20 +90,20 @@ export function LoansPanel({ userId, tz }: { userId: string; tz: string }) {
               <p className="text-sm text-muted-foreground">Total owed</p>
               <p className="mt-1 text-2xl font-semibold tabular-nums">{formatPaise(totalOwed)}</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                {open.length} open {open.length === 1 ? "loan" : "loans"}; principal recorded so far
+                Across {open.length} open {open.length === 1 ? "loan" : "loans"}
               </p>
             </div>
             <div className="rounded-xl border bg-card p-4">
-              <p className="text-sm text-muted-foreground">Pending allocations</p>
+              <p className="text-sm text-muted-foreground">Payments to review</p>
               <p className="mt-1 text-2xl font-semibold tabular-nums">
                 {formatPaise(pendingPaise)}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
                 {unallocated.length === 0
-                  ? "Every payment's split is recorded"
+                  ? "All recorded payments are up to date"
                   : `${unallocated.length} payment${
                       unallocated.length === 1 ? "" : "s"
-                    } paid but not split; not counted as principal`}
+                    } need the principal/interest split`}
               </p>
             </div>
             <div className="rounded-xl border bg-card p-4">
@@ -150,6 +150,9 @@ export function LoansPanel({ userId, tz }: { userId: string; tz: string }) {
                       <p className="truncate text-xs text-muted-foreground">
                         {loanKindLabel(loan.kind)}
                         {loan.lender ? ` · ${loan.lender}` : ""}
+                        {loan.annual_interest_rate !== null
+                          ? ` · ${Number(loan.annual_interest_rate).toFixed(2)}%`
+                          : ""}
                         {loan.emi_paise ? ` · EMI ${formatPaise(loan.emi_paise)}` : ""}
                         {next && loan.status !== "closed"
                           ? ` · Next ${formatDate(next, tz)}`
@@ -169,8 +172,8 @@ export function LoansPanel({ userId, tz }: { userId: string; tz: string }) {
             })}
           </ul>
           <p className="mt-3 text-xs text-muted-foreground">
-            Loan principal repayments move money between your accounts and never count as spending.
-            Interest and fees are recorded as expenses when you allocate a repayment.
+            A payment updates your balance when you record its principal and interest split. Open a
+            loan to record a payment or update the verified balance.
           </p>
         </>
       )}

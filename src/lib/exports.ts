@@ -6,6 +6,7 @@ import Papa from "papaparse";
 import { supabase } from "@/lib/supabase";
 import { displayAmount } from "@/lib/ledger";
 import { zonedParts, zonedToISO } from "@/lib/dates";
+import { DEFAULT_CURRENCY, isCurrency } from "@/lib/money";
 import type { Database } from "@/integrations/supabase/types";
 
 export const EXPORT_VERSION = 1;
@@ -149,7 +150,8 @@ export const TXN_CSV_HEADERS = [
   "Occurred at (UTC)",
   "Type",
   "Status",
-  "Amount (INR)",
+  "Amount",
+  "Currency",
   "Amount (paise)",
   "Account",
   "To account",
@@ -168,7 +170,9 @@ export function transactionCsvRows(
   rows: ExportTxn[],
   accountNames: Map<string, string>,
   timeZone: string,
+  currency: string = DEFAULT_CURRENCY,
 ): (string | number)[][] {
+  const code = isCurrency(currency) ? currency : DEFAULT_CURRENCY;
   return rows.map((t) => {
     const entries = t.transaction_entries.map((e) => ({
       ...e,
@@ -194,6 +198,7 @@ export function transactionCsvRows(
       t.type,
       t.status,
       paiseToDecimal(amount),
+      code,
       amount,
       single ? name(single.account_id) : from,
       single ? "" : to,
@@ -213,8 +218,9 @@ export function buildTransactionsCsv(
   rows: ExportTxn[],
   accountNames: Map<string, string>,
   timeZone: string,
+  currency: string = DEFAULT_CURRENCY,
 ): string {
-  return toCsv(TXN_CSV_HEADERS, transactionCsvRows(rows, accountNames, timeZone));
+  return toCsv(TXN_CSV_HEADERS, transactionCsvRows(rows, accountNames, timeZone, currency));
 }
 
 export const IMPORT_TEMPLATE_HEADERS = [

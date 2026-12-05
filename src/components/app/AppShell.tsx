@@ -6,14 +6,35 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { TransactionSheet } from "@/components/ledger/TransactionSheet";
-import { LedgerSheetContext } from "@/components/ledger/LedgerSheetContext";
+import { LedgerSheetContext, type QuickAddPreset } from "@/components/ledger/LedgerSheetContext";
 import { supabase } from "@/lib/supabase";
 import { errorMessage } from "@/lib/ledger";
 import { isMissingRecurrenceBackend } from "@/lib/recurrence";
 import { LEDGER_KEYS, type TxnRow } from "@/lib/queries";
 import { preferencesQuery } from "@/lib/queries";
-import { MOBILE_PRIMARY, NAV_ITEMS } from "./nav";
+import {
+  DEFAULT_DATE_FORMAT,
+  DEFAULT_TIME_FORMAT,
+  isDateFormat,
+  isTimeFormat,
+  setDisplayPreferences,
+} from "@/lib/dates";
+import { DEFAULT_CURRENCY, isCurrency, setDisplayCurrency } from "@/lib/money";
+import { MOBILE_PRIMARY, NAV_ITEMS, SECONDARY_ITEMS } from "./nav";
 import { cn } from "@/lib/utils";
+
+function useDisplayFormatSync(userId: string) {
+  const { data } = useQuery(preferencesQuery(userId));
+  const dateFormat = isDateFormat(data?.date_format) ? data.date_format : DEFAULT_DATE_FORMAT;
+  const timeFormat = isTimeFormat(data?.time_format) ? data.time_format : DEFAULT_TIME_FORMAT;
+  const currency = isCurrency(data?.currency) ? data.currency : DEFAULT_CURRENCY;
+  const [, bump] = useState(0);
+  useEffect(() => {
+    setDisplayPreferences({ dateFormat, timeFormat });
+    setDisplayCurrency(currency);
+    bump((n) => n + 1);
+  }, [dateFormat, timeFormat, currency]);
+}
 
 function useThemeSync(userId: string) {
   const { data } = useQuery(preferencesQuery(userId));
@@ -69,24 +90,29 @@ function useRecurrenceCatchUp() {
 
 export function AppShell({ userId }: { userId: string }) {
   useThemeSync(userId);
+  useDisplayFormatSync(userId);
   useRecurrenceCatchUp();
   const [moreOpen, setMoreOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [preset, setPreset] = useState<QuickAddPreset | null>(null);
   const [editing, setEditing] = useState<TxnRow | null>(null);
   const [refunding, setRefunding] = useState<TxnRow | null>(null);
   const api = useMemo(
     () => ({
-      openQuickAdd: () => {
+      openQuickAdd: (next?: QuickAddPreset) => {
+        setPreset(next ?? null);
         setEditing(null);
         setRefunding(null);
         setSheetOpen(true);
       },
       openEdit: (t: TxnRow) => {
+        setPreset(null);
         setEditing(t);
         setRefunding(null);
         setSheetOpen(true);
       },
       openRefund: (t: TxnRow) => {
+        setPreset(null);
         setEditing(null);
         setRefunding(t);
         setSheetOpen(true);
@@ -95,7 +121,7 @@ export function AppShell({ userId }: { userId: string }) {
     [],
   );
   const primary = NAV_ITEMS.filter((i) => MOBILE_PRIMARY.includes(i.to));
-  const rest = NAV_ITEMS.filter((i) => !MOBILE_PRIMARY.includes(i.to));
+  const rest = [...NAV_ITEMS.filter((i) => !MOBILE_PRIMARY.includes(i.to)), ...SECONDARY_ITEMS];
   const { pathname } = useRouterState({ select: (s) => s.location });
   const showFab = !pathname.startsWith("/settings");
 
@@ -136,7 +162,7 @@ export function AppShell({ userId }: { userId: string }) {
             </div>
             <span className="font-semibold">FinLedger</span>
           </header>
-          <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 md:px-8 md:pb-24">
+          <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 md:pb-24 md:pl-8 md:pr-24">
             <Outlet />
           </main>
         </div>
@@ -144,7 +170,7 @@ export function AppShell({ userId }: { userId: string }) {
         {showFab && (
           <QuickAdd
             className="fixed bottom-8 right-8 z-30 hidden md:inline-flex"
-            onClick={api.openQuickAdd}
+            onClick={() => api.openQuickAdd()}
           />
         )}
         <TransactionSheet
@@ -155,8 +181,10 @@ export function AppShell({ userId }: { userId: string }) {
             if (!o) {
               setEditing(null);
               setRefunding(null);
+              setPreset(null);
             }
           }}
+          preset={preset}
           edit={editing}
           refundSource={refunding}
         />
@@ -178,7 +206,7 @@ export function AppShell({ userId }: { userId: string }) {
           ))}
           <button
             type="button"
-            onClick={api.openQuickAdd}
+            onClick={() => api.openQuickAdd()}
             className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs text-muted-foreground"
             aria-label="Add transaction"
           >

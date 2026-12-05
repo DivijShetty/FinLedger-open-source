@@ -22,7 +22,7 @@ import {
   type AccountType,
 } from "@/lib/accounts";
 import { formatDate, todayISO } from "@/lib/dates";
-import { formatPaise, parseRupeesToPaise } from "@/lib/money";
+import { activeCurrency, formatPaise, parseRupeesToPaise } from "@/lib/money";
 
 export const Route = createFileRoute("/_authenticated/onboarding")({
   head: () => ({
@@ -137,7 +137,7 @@ function Onboarding() {
         <section className="mt-8 space-y-4">
           <p className="text-sm text-muted-foreground">
             Add the accounts you use today with their actual balance on the opening date. For credit
-            cards and loans, enter the amount you owe. Leave the amount empty for ₹0.
+            cards and loans, enter the amount you owe. Leave the amount empty for zero.
           </p>
           {drafts.map((d, i) => {
             const err = showErrors ? errors[i] : null;
@@ -177,7 +177,9 @@ function Onboarding() {
                   </div>
                   <div className="grid gap-1.5">
                     <Label htmlFor={`a-${d.key}`}>
-                      {isLiabilityType(d.type) ? "Amount owed (₹)" : "Balance (₹)"}
+                      {isLiabilityType(d.type)
+                        ? `Amount owed (${activeCurrency()})`
+                        : `Balance (${activeCurrency()})`}
                     </Label>
                     <Input
                       id={`a-${d.key}`}

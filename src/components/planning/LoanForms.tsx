@@ -27,7 +27,7 @@ import { supabase } from "@/lib/supabase";
 import { useRequestId } from "@/hooks/use-request-id";
 import { todayISO, zonedToISO, nowTime, formatDate } from "@/lib/dates";
 import { EntryValidationError, errorMessage } from "@/lib/ledger";
-import { formatPaise, parseRupeesToPaise } from "@/lib/money";
+import { activeCurrency, formatPaise, parseRupeesToPaise } from "@/lib/money";
 import {
   EMI_FREQUENCIES,
   LOAN_KINDS,
@@ -47,7 +47,7 @@ function optionalPaise(input: string, label: string): number | null {
   if (input.trim() === "") return null;
   const paise = parseRupeesToPaise(input);
   if (paise === null)
-    throw new EntryValidationError(`Enter ${label} as a rupee amount with up to 2 decimals`);
+    throw new EntryValidationError(`Enter ${label} as an amount with up to 2 decimals`);
   return paise;
 }
 
@@ -160,7 +160,7 @@ export function AddLoanDialog({ userId, onClose }: { userId: string; onClose: ()
 
   return (
     <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto">
+      <DialogContent className="max-h-[92dvh] gap-3 overflow-y-auto p-5 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Add loan</DialogTitle>
           <DialogDescription>
@@ -169,13 +169,13 @@ export function AddLoanDialog({ userId, onClose }: { userId: string; onClose: ()
           </DialogDescription>
         </DialogHeader>
         <form
-          className="space-y-4"
+          className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (!save.isPending) save.mutate();
           }}
         >
-          <fieldset disabled={save.isPending} className="space-y-4 disabled:opacity-70">
+          <fieldset disabled={save.isPending} className="space-y-3 disabled:opacity-70">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor="loan-name">Name</Label>
@@ -264,8 +264,8 @@ export function AddLoanDialog({ userId, onClose }: { userId: string; onClose: ()
               <div>
                 <Label htmlFor="loan-outstanding">
                   {mode === "new"
-                    ? "Current amount owed (₹)"
-                    : "Lender's outstanding (₹, optional)"}
+                    ? `Current amount owed (${activeCurrency()})`
+                    : `Lender's outstanding (${activeCurrency()}, optional)`}
                 </Label>
                 <Input
                   id="loan-outstanding"
@@ -301,10 +301,10 @@ export function AddLoanDialog({ userId, onClose }: { userId: string; onClose: ()
                   {showMore ? "Hide details" : "Add terms (rate, EMI, dates)"}
                 </Button>
               </CollapsibleTrigger>
-              <CollapsibleContent className="space-y-4 pt-3">
+              <CollapsibleContent className="space-y-3 pt-3">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
-                    <Label htmlFor="loan-sanctioned">Sanctioned amount (₹)</Label>
+                    <Label htmlFor="loan-sanctioned">Sanctioned amount ({activeCurrency()})</Label>
                     <Input
                       id="loan-sanctioned"
                       inputMode="decimal"
@@ -314,7 +314,7 @@ export function AddLoanDialog({ userId, onClose }: { userId: string; onClose: ()
                     />
                   </div>
                   <div>
-                    <Label htmlFor="loan-disbursed">Disbursed principal (₹)</Label>
+                    <Label htmlFor="loan-disbursed">Disbursed principal ({activeCurrency()})</Label>
                     <Input
                       id="loan-disbursed"
                       inputMode="decimal"
@@ -391,7 +391,7 @@ export function AddLoanDialog({ userId, onClose }: { userId: string; onClose: ()
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
-                    <Label htmlFor="loan-emi">EMI (₹)</Label>
+                    <Label htmlFor="loan-emi">EMI ({activeCurrency()})</Label>
                     <Input
                       id="loan-emi"
                       inputMode="decimal"
@@ -456,7 +456,7 @@ export function AddLoanDialog({ userId, onClose }: { userId: string; onClose: ()
 
             {err && <FieldError>{err}</FieldError>}
             <DialogFooter>
-              <Button variant="outline" type="button" onClick={onClose} disabled={save.isPending}>
+              <Button variant="ghost" type="button" onClick={onClose} disabled={save.isPending}>
                 Cancel
               </Button>
               <Button type="submit" disabled={save.isPending}>
@@ -522,7 +522,7 @@ export function RecordRepaymentDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
-      <DialogContent>
+      <DialogContent className="gap-3 p-5 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Record repayment</DialogTitle>
           <DialogDescription>
@@ -531,13 +531,13 @@ export function RecordRepaymentDialog({
           </DialogDescription>
         </DialogHeader>
         <form
-          className="space-y-4"
+          className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (!save.isPending) save.mutate();
           }}
         >
-          <fieldset disabled={save.isPending} className="space-y-4 disabled:opacity-70">
+          <fieldset disabled={save.isPending} className="space-y-3 disabled:opacity-70">
             <div>
               <Label>Paid from</Label>
               <Select value={accountId} onValueChange={setAccountId}>
@@ -555,7 +555,7 @@ export function RecordRepaymentDialog({
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <Label htmlFor="repay-amount">Amount paid (₹)</Label>
+                <Label htmlFor="repay-amount">Amount paid ({activeCurrency()})</Label>
                 <Input
                   id="repay-amount"
                   inputMode="decimal"
@@ -589,7 +589,7 @@ export function RecordRepaymentDialog({
             </div>
             {err && <FieldError>{err}</FieldError>}
             <DialogFooter>
-              <Button variant="outline" type="button" onClick={onClose} disabled={save.isPending}>
+              <Button variant="ghost" type="button" onClick={onClose} disabled={save.isPending}>
                 Cancel
               </Button>
               <Button type="submit" disabled={save.isPending}>
@@ -659,7 +659,7 @@ export function AllocateDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
-      <DialogContent>
+      <DialogContent className="gap-3 p-5 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Allocate repayment</DialogTitle>
           <DialogDescription>
@@ -668,16 +668,16 @@ export function AllocateDialog({
           </DialogDescription>
         </DialogHeader>
         <form
-          className="space-y-4"
+          className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (!save.isPending) save.mutate();
           }}
         >
-          <fieldset disabled={save.isPending} className="space-y-4 disabled:opacity-70">
+          <fieldset disabled={save.isPending} className="space-y-3 disabled:opacity-70">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <Label htmlFor="alloc-interest">Interest (₹)</Label>
+                <Label htmlFor="alloc-interest">Interest ({activeCurrency()})</Label>
                 <Input
                   id="alloc-interest"
                   inputMode="decimal"
@@ -687,7 +687,7 @@ export function AllocateDialog({
                 />
               </div>
               <div>
-                <Label htmlFor="alloc-fee">Fees (₹)</Label>
+                <Label htmlFor="alloc-fee">Fees ({activeCurrency()})</Label>
                 <Input
                   id="alloc-fee"
                   inputMode="decimal"
@@ -737,7 +737,7 @@ export function AllocateDialog({
             </p>
             {err && <FieldError>{err}</FieldError>}
             <DialogFooter>
-              <Button variant="outline" type="button" onClick={onClose} disabled={save.isPending}>
+              <Button variant="ghost" type="button" onClick={onClose} disabled={save.isPending}>
                 Cancel
               </Button>
               <Button type="submit" disabled={save.isPending || !!parts.error}>
@@ -782,7 +782,7 @@ export function VerifiedBalanceDialog({ loan, onClose }: { loan: LoanRow; onClos
 
   return (
     <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
-      <DialogContent>
+      <DialogContent className="gap-3 p-5 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Update verified balance</DialogTitle>
           <DialogDescription>
@@ -791,16 +791,16 @@ export function VerifiedBalanceDialog({ loan, onClose }: { loan: LoanRow; onClos
           </DialogDescription>
         </DialogHeader>
         <form
-          className="space-y-4"
+          className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (!save.isPending) save.mutate();
           }}
         >
-          <fieldset disabled={save.isPending} className="space-y-4 disabled:opacity-70">
+          <fieldset disabled={save.isPending} className="space-y-3 disabled:opacity-70">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <Label htmlFor="verified-amount">Outstanding (₹)</Label>
+                <Label htmlFor="verified-amount">Outstanding ({activeCurrency()})</Label>
                 <Input
                   id="verified-amount"
                   inputMode="decimal"
@@ -824,7 +824,7 @@ export function VerifiedBalanceDialog({ loan, onClose }: { loan: LoanRow; onClos
             </div>
             {err && <FieldError>{err}</FieldError>}
             <DialogFooter>
-              <Button variant="outline" type="button" onClick={onClose} disabled={save.isPending}>
+              <Button variant="ghost" type="button" onClick={onClose} disabled={save.isPending}>
                 Cancel
               </Button>
               <Button type="submit" disabled={save.isPending}>
@@ -901,7 +901,7 @@ export function ScheduleDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
-      <DialogContent>
+      <DialogContent className="gap-3 p-5 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Repayment schedule</DialogTitle>
           <DialogDescription>
@@ -911,13 +911,13 @@ export function ScheduleDialog({
           </DialogDescription>
         </DialogHeader>
         <form
-          className="space-y-4"
+          className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (!save.isPending) save.mutate();
           }}
         >
-          <fieldset disabled={save.isPending} className="space-y-4 disabled:opacity-70">
+          <fieldset disabled={save.isPending} className="space-y-3 disabled:opacity-70">
             <div>
               <Label>Paid from</Label>
               <Select value={accountId} onValueChange={setAccountId}>
@@ -935,7 +935,7 @@ export function ScheduleDialog({
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <Label htmlFor="sched-amount">Amount per installment (₹)</Label>
+                <Label htmlFor="sched-amount">Amount per installment ({activeCurrency()})</Label>
                 <Input
                   id="sched-amount"
                   inputMode="decimal"
@@ -999,7 +999,7 @@ export function ScheduleDialog({
             </label>
             {err && <FieldError>{err}</FieldError>}
             <DialogFooter>
-              <Button variant="outline" type="button" onClick={onClose} disabled={save.isPending}>
+              <Button variant="ghost" type="button" onClick={onClose} disabled={save.isPending}>
                 Cancel
               </Button>
               <Button type="submit" disabled={save.isPending}>

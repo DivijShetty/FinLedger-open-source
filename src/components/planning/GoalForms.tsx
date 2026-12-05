@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 import { todayISO } from "@/lib/dates";
 import { EntryValidationError, errorMessage } from "@/lib/ledger";
-import { formatPaise, parseRupeesToPaise } from "@/lib/money";
+import { activeCurrency, formatPaise, parseRupeesToPaise } from "@/lib/money";
 import {
   GOAL_CATEGORY_OPTIONS,
   type GoalCategory,
@@ -45,14 +45,14 @@ type AccountOpt = {
 function requiredPaise(value: string, what: string): number {
   const paise = parseRupeesToPaise(value.trim());
   if (paise === null || paise <= 0)
-    throw new EntryValidationError(`Enter ${what} in rupees, greater than zero`);
+    throw new EntryValidationError(`Enter ${what}, greater than zero`);
   return paise;
 }
 
 function optionalPaise(value: string, what: string): number | null {
   if (value.trim() === "") return null;
   const paise = parseRupeesToPaise(value.trim());
-  if (paise === null || paise < 0) throw new EntryValidationError(`Enter ${what} in rupees`);
+  if (paise === null || paise < 0) throw new EntryValidationError(`Enter ${what}`);
   return paise;
 }
 
@@ -150,7 +150,7 @@ function GoalLinkFields({
           </Select>
           {activeHoldings.length === 0 && (
             <p className="mt-1 text-xs text-muted-foreground">
-              Track an investment in Planning → Investments first.
+              Track an investment on the Investments page first.
             </p>
           )}
         </div>
@@ -230,7 +230,7 @@ function GoalFields({
           </Select>
         </div>
         <div>
-          <Label htmlFor="goal-target">Target amount (₹)</Label>
+          <Label htmlFor="goal-target">Target amount ({activeCurrency()})</Label>
           <Input
             id="goal-target"
             inputMode="decimal"
@@ -252,7 +252,7 @@ function GoalFields({
         </div>
       </div>
       <div>
-        <Label htmlFor="goal-monthly">Planned monthly saving (₹, optional)</Label>
+        <Label htmlFor="goal-monthly">Planned monthly saving ({activeCurrency()}, optional)</Label>
         <Input
           id="goal-monthly"
           inputMode="decimal"
@@ -330,7 +330,7 @@ export function AddGoalDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto">
+      <DialogContent className="max-h-[92dvh] gap-3 overflow-y-auto p-5 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>New savings goal</DialogTitle>
           <DialogDescription>
@@ -339,13 +339,13 @@ export function AddGoalDialog({
           </DialogDescription>
         </DialogHeader>
         <form
-          className="space-y-4"
+          className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (!save.isPending) save.mutate();
           }}
         >
-          <fieldset disabled={save.isPending} className="space-y-4 disabled:opacity-70">
+          <fieldset disabled={save.isPending} className="space-y-3 disabled:opacity-70">
             <GoalFields
               userId={userId}
               tz={tz}
@@ -445,19 +445,19 @@ export function EditGoalDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto">
+      <DialogContent className="max-h-[92dvh] gap-3 overflow-y-auto p-5 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Edit goal</DialogTitle>
           <DialogDescription>Earmarks already made stay as they are.</DialogDescription>
         </DialogHeader>
         <form
-          className="space-y-4"
+          className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (!save.isPending) save.mutate();
           }}
         >
-          <fieldset disabled={save.isPending} className="space-y-4 disabled:opacity-70">
+          <fieldset disabled={save.isPending} className="space-y-3 disabled:opacity-70">
             <GoalFields
               userId={userId}
               tz={tz}
@@ -553,7 +553,7 @@ export function AllocateDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
-      <DialogContent>
+      <DialogContent className="gap-3 p-5 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Earmark for {goal.name}</DialogTitle>
           <DialogDescription>
@@ -561,13 +561,13 @@ export function AllocateDialog({
           </DialogDescription>
         </DialogHeader>
         <form
-          className="space-y-4"
+          className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (!save.isPending) save.mutate();
           }}
         >
-          <fieldset disabled={save.isPending} className="space-y-4 disabled:opacity-70">
+          <fieldset disabled={save.isPending} className="space-y-3 disabled:opacity-70">
             <div className="rounded-lg border bg-muted/40 p-3 text-sm">
               <p>
                 Available to earmark:{" "}
@@ -580,7 +580,7 @@ export function AllocateDialog({
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <Label htmlFor="alloc-amount">Amount (₹)</Label>
+                <Label htmlFor="alloc-amount">Amount ({activeCurrency()})</Label>
                 <Input
                   id="alloc-amount"
                   inputMode="decimal"

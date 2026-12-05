@@ -1,5 +1,58 @@
 export const APP_TIMEZONE = "Asia/Kolkata";
 
+export type DateFormat = "DD/MM/YYYY" | "MM/DD/YYYY" | "YYYY-MM-DD" | "DD MMM YYYY";
+export type TimeFormat = "12h" | "24h";
+
+export const DEFAULT_DATE_FORMAT: DateFormat = "DD/MM/YYYY";
+export const DEFAULT_TIME_FORMAT: TimeFormat = "12h";
+
+export const DATE_FORMATS: { value: DateFormat; label: string }[] = [
+  { value: "DD/MM/YYYY", label: "DD/MM/YYYY (03/12/2026)" },
+  { value: "MM/DD/YYYY", label: "MM/DD/YYYY (12/03/2026)" },
+  { value: "YYYY-MM-DD", label: "YYYY-MM-DD (2026-12-03)" },
+  { value: "DD MMM YYYY", label: "DD MMM YYYY (03 Dec 2026)" },
+];
+
+export const TIME_FORMATS: { value: TimeFormat; label: string }[] = [
+  { value: "12h", label: "12-hour (3:45 pm)" },
+  { value: "24h", label: "24-hour (15:45)" },
+];
+
+export function isDateFormat(value: unknown): value is DateFormat {
+  return DATE_FORMATS.some((f) => f.value === value);
+}
+
+export function isTimeFormat(value: unknown): value is TimeFormat {
+  return value === "12h" || value === "24h";
+}
+
+let activeDateFormat: DateFormat = DEFAULT_DATE_FORMAT;
+let activeTimeFormat: TimeFormat = DEFAULT_TIME_FORMAT;
+
+/** Apply the user's saved display preferences to every subsequent format call. */
+export function setDisplayPreferences(prefs: {
+  dateFormat?: DateFormat;
+  timeFormat?: TimeFormat;
+}): void {
+  if (prefs.dateFormat) activeDateFormat = prefs.dateFormat;
+  if (prefs.timeFormat) activeTimeFormat = prefs.timeFormat;
+}
+
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
 /** Common IANA zones offered as suggestions; any valid IANA name is accepted. */
 export const COMMON_TIMEZONES = [
   "Asia/Kolkata",
@@ -89,24 +142,55 @@ export function nowTime(now: Date = new Date(), timeZone = APP_TIMEZONE): string
   return zonedParts(now, timeZone).time;
 }
 
-/** Format a YYYY-MM-DD date or ISO timestamp as DD/MM/YYYY in `timeZone`. */
-export function formatDate(value: string, timeZone = APP_TIMEZONE): string {
+/** Format a YYYY-MM-DD date or ISO timestamp in `timeZone` using `format`. */
+export function formatDate(
+  value: string,
+  timeZone = APP_TIMEZONE,
+  format: DateFormat = activeDateFormat,
+): string {
+  let y: string;
+  let m: string;
+  let d: string;
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const [y, m, d] = value.split("-");
-    return `${d}/${m}/${y}`;
+    [y = "", m = "", d = ""] = value.split("-");
+  } else {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date(value));
+    const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+    y = get("year");
+    m = get("month");
+    d = get("day");
   }
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone,
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).formatToParts(new Date(value));
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-  return `${get("day")}/${get("month")}/${get("year")}`;
+  switch (format) {
+    case "MM/DD/YYYY":
+      return `${m}/${d}/${y}`;
+    case "YYYY-MM-DD":
+      return `${y}-${m}-${d}`;
+    case "DD MMM YYYY":
+      return `${d} ${SHORT_MONTHS[Number(m) - 1] ?? m} ${y}`;
+    default:
+      return `${d}/${m}/${y}`;
+  }
 }
 
-/** Format the time of an ISO timestamp in `timeZone`, e.g. "3:45 pm". */
-export function formatTime(value: string, timeZone = APP_TIMEZONE): string {
+/** Format the time of an ISO timestamp in `timeZone`, e.g. "3:45 pm" or "15:45". */
+export function formatTime(
+  value: string,
+  timeZone = APP_TIMEZONE,
+  format: TimeFormat = activeTimeFormat,
+): string {
+  if (format === "24h") {
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(new Date(value));
+  }
   return new Intl.DateTimeFormat("en-IN", {
     timeZone,
     hour: "numeric",

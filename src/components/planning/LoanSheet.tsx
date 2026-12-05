@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, Loader2, Pause, Play, Plus, Square, X } from "lucide-react";
+import { CalendarClock, ChevronDown, Loader2, Pause, Play, Plus, Square, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Sheet,
   SheetContent,
@@ -43,6 +44,7 @@ import {
   VerifiedBalanceDialog,
 } from "./LoanForms";
 import { invalidatePlanning } from "./loanUi";
+import { cn } from "@/lib/utils";
 
 type AccountInfo = {
   account_id: string;
@@ -108,6 +110,7 @@ export function LoanSheet({
   const [scheduling, setScheduling] = useState(false);
   const [closing, setClosing] = useState(false);
   const [endingSchedule, setEndingSchedule] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
 
   const difference = verifiedDifferencePaise(owed, loan.lender_outstanding_paise);
   const projection = useMemo(() => {
@@ -203,15 +206,12 @@ export function LoanSheet({
 
           <div className="mt-5 space-y-6 pb-8">
             <section aria-label="Outstanding balance" className="rounded-xl border bg-card p-4">
-              <p className="text-sm text-muted-foreground">
-                Confirmed owed from recorded principal
-              </p>
+              <p className="text-sm text-muted-foreground">Outstanding balance</p>
               <p className="mt-1 text-2xl font-semibold tabular-nums">{formatPaise(owed)}</p>
               {pendingPaise > 0 && (
                 <p className="mt-2 rounded-lg bg-muted/50 px-2 py-1.5 text-xs text-muted-foreground">
-                  {formatPaise(pendingPaise)} paid but not yet split into principal, interest or
-                  fees. It is not counted here, so your actual outstanding is likely lower by up to
-                  that amount. Allocate the payments to confirm it.
+                  {formatPaise(pendingPaise)} of recorded payments still need their principal and
+                  interest split. Until then, this balance may be a little higher than reality.
                 </p>
               )}
               {loan.lender_outstanding_paise !== null && loan.lender_verified_on ? (
@@ -325,136 +325,157 @@ export function LoanSheet({
               {loan.note && <p className="mt-2 text-xs text-muted-foreground">{loan.note}</p>}
             </section>
 
-            {moratoriumInterest !== null && (
-              <section aria-label="Moratorium estimate" className="rounded-xl border bg-card p-4">
-                <p className="text-sm font-medium">Moratorium interest estimate</p>
-                <p className="mt-1 text-lg font-semibold tabular-nums">
-                  {formatPaise(moratoriumInterest)}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Simple daily interest on the current balance from{" "}
-                  {formatDate(loan.opening_date, tz)} to today at{" "}
-                  {Number(loan.annual_interest_rate).toFixed(2)}%. Moratorium terms vary by lender:
-                  confirm the actual accrual and repayment start.
-                </p>
-              </section>
-            )}
-
-            <section aria-label="Repayment schedule">
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <h3 className="text-sm font-medium text-muted-foreground">Schedule</h3>
-                {rule ? (
-                  <div className="flex gap-1">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={setScheduleStatus.isPending}
-                      onClick={() =>
-                        setScheduleStatus.mutate(rule.status === "paused" ? "active" : "paused")
-                      }
-                    >
-                      {rule.status === "paused" ? (
-                        <>
-                          <Play className="size-4" /> Resume
-                        </>
-                      ) : (
-                        <>
-                          <Pause className="size-4" /> Pause
-                        </>
-                      )}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-destructive"
-                      onClick={() => setEndingSchedule(true)}
-                    >
-                      <Square className="size-4" /> End
-                    </Button>
-                  </div>
-                ) : (
-                  loan.status !== "closed" && (
-                    <Button size="sm" variant="outline" onClick={() => setScheduling(true)}>
-                      <CalendarClock className="size-4" /> Add schedule
-                    </Button>
-                  )
+            <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen} className="space-y-3">
+              <CollapsibleTrigger asChild>
+                <Button variant="outline" size="sm" className="w-full justify-between">
+                  Advanced details
+                  <ChevronDown
+                    className={cn("size-4 transition-transform", advancedOpen && "rotate-180")}
+                  />
+                </Button>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="space-y-6">
+                {moratoriumInterest !== null && (
+                  <section
+                    aria-label="Moratorium estimate"
+                    className="rounded-xl border bg-card p-4"
+                  >
+                    <p className="text-sm font-medium">Moratorium interest estimate</p>
+                    <p className="mt-1 text-lg font-semibold tabular-nums">
+                      {formatPaise(moratoriumInterest)}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Simple daily interest on the current balance from{" "}
+                      {formatDate(loan.opening_date, tz)} to today at{" "}
+                      {Number(loan.annual_interest_rate).toFixed(2)}%. Moratorium terms vary by
+                      lender: confirm the actual accrual and repayment start.
+                    </p>
+                  </section>
                 )}
-              </div>
-              {rule ? (
-                <div className="rounded-xl border bg-card p-4 text-sm">
-                  <p className="font-medium">
-                    {rule.amount_paise === null
-                      ? "Variable amount"
-                      : formatPaise(rule.amount_paise)}{" "}
-                    {frequencyLabel(rule.frequency, rule.interval_count)}
-                    {rule.status === "paused" && (
-                      <span className="ml-2 text-xs font-normal text-muted-foreground">Paused</span>
-                    )}
-                    {rule.auto_post && (
-                      <span className="ml-2 text-xs font-normal text-muted-foreground">
-                        Automatic
-                      </span>
-                    )}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {rule.loan_id
-                      ? "Each installment records the cash paid from the chosen account. The split is allocated later, and principal is not reduced until then."
-                      : ""}
-                    {loanUpcoming[0]
-                      ? ` Next due ${formatDate(loanUpcoming[0].scheduled_date ?? loanUpcoming[0].local_date, tz)}.`
-                      : " No upcoming installments."}
-                  </p>
-                  {loanUpcoming.length > 0 && (
-                    <ul className="mt-3 divide-y rounded-lg border">
-                      {loanUpcoming.slice(0, 5).map((u) => (
-                        <li
-                          key={u.occurrence_id}
-                          className="flex items-center justify-between gap-2 px-3 py-2 text-sm"
+
+                <section aria-label="Repayment schedule">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-medium text-muted-foreground">Schedule</h3>
+                    {rule ? (
+                      <div className="flex gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={setScheduleStatus.isPending}
+                          onClick={() =>
+                            setScheduleStatus.mutate(rule.status === "paused" ? "active" : "paused")
+                          }
                         >
-                          <span>{formatDate(u.scheduled_date ?? u.local_date, tz)}</span>
-                          <span className="tabular-nums">
-                            {u.amount_paise === null ? "Varies" : formatPaise(u.amount_paise)}
+                          {rule.status === "paused" ? (
+                            <>
+                              <Play className="size-4" /> Resume
+                            </>
+                          ) : (
+                            <>
+                              <Pause className="size-4" /> Pause
+                            </>
+                          )}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive"
+                          onClick={() => setEndingSchedule(true)}
+                        >
+                          <Square className="size-4" /> End
+                        </Button>
+                      </div>
+                    ) : (
+                      loan.status !== "closed" && (
+                        <Button size="sm" variant="outline" onClick={() => setScheduling(true)}>
+                          <CalendarClock className="size-4" /> Add schedule
+                        </Button>
+                      )
+                    )}
+                  </div>
+                  {rule ? (
+                    <div className="rounded-xl border bg-card p-4 text-sm">
+                      <p className="font-medium">
+                        {rule.amount_paise === null
+                          ? "Variable amount"
+                          : formatPaise(rule.amount_paise)}{" "}
+                        {frequencyLabel(rule.frequency, rule.interval_count)}
+                        {rule.status === "paused" && (
+                          <span className="ml-2 text-xs font-normal text-muted-foreground">
+                            Paused
                           </span>
-                        </li>
-                      ))}
-                    </ul>
+                        )}
+                        {rule.auto_post && (
+                          <span className="ml-2 text-xs font-normal text-muted-foreground">
+                            Automatic
+                          </span>
+                        )}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {rule.loan_id
+                          ? "Each installment records the cash paid from the chosen account. The split is allocated later, and principal is not reduced until then."
+                          : ""}
+                        {loanUpcoming[0]
+                          ? ` Next due ${formatDate(loanUpcoming[0].scheduled_date ?? loanUpcoming[0].local_date, tz)}.`
+                          : " No upcoming installments."}
+                      </p>
+                      {loanUpcoming.length > 0 && (
+                        <ul className="mt-3 divide-y rounded-lg border">
+                          {loanUpcoming.slice(0, 5).map((u) => (
+                            <li
+                              key={u.occurrence_id}
+                              className="flex items-center justify-between gap-2 px-3 py-2 text-sm"
+                            >
+                              <span>{formatDate(u.scheduled_date ?? u.local_date, tz)}</span>
+                              <span className="tabular-nums">
+                                {u.amount_paise === null ? "Varies" : formatPaise(u.amount_paise)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        Expected installments do not affect balances until posted. Confirm them from
+                        Transactions → Scheduled.
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+                      {loan.status === "closed"
+                        ? "This loan is closed."
+                        : "No repayment schedule. Add one to see upcoming installments and confirm each payment."}
+                    </p>
                   )}
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Expected installments do not affect balances until posted. Confirm them from
-                    Transactions → Upcoming.
-                  </p>
-                </div>
-              ) : (
-                <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-                  {loan.status === "closed"
-                    ? "This loan is closed."
-                    : "No repayment schedule. Add one to see upcoming installments and confirm each payment."}
-                </p>
-              )}
-            </section>
+                </section>
 
-            {projection && (
-              <section aria-label="Repayment estimate" className="rounded-xl border bg-card p-4">
-                <p className="text-sm font-medium">Repayment estimate</p>
-                {projection.stalled ? (
-                  <p className="mt-1 text-sm text-destructive">
-                    At this rate, the installment does not cover the interest, so the balance would
-                    not reduce. Check the EMI or rate.
-                  </p>
-                ) : (
-                  <p className="mt-1 text-sm">
-                    At {formatPaise(loan.emi_paise ?? 0)}{" "}
-                    {frequencyLabel(loan.emi_frequency ?? "monthly")}, the balance closes in{" "}
-                    <strong>{projection.closesInPeriods ?? "600+"}</strong> installments with about{" "}
-                    <strong>{formatPaise(projection.totalInterestPaise)}</strong> interest.
-                  </p>
+                {projection && (
+                  <section
+                    aria-label="Repayment estimate"
+                    className="rounded-xl border bg-card p-4"
+                  >
+                    <p className="text-sm font-medium">Repayment estimate</p>
+                    {projection.stalled ? (
+                      <p className="mt-1 text-sm text-destructive">
+                        At this rate, the installment does not cover the interest, so the balance
+                        would not reduce. Check the EMI or rate.
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-sm">
+                        At {formatPaise(loan.emi_paise ?? 0)}{" "}
+                        {frequencyLabel(loan.emi_frequency ?? "monthly")}, the balance closes in{" "}
+                        <strong>{projection.closesInPeriods ?? "600+"}</strong> installments with
+                        about <strong>{formatPaise(projection.totalInterestPaise)}</strong>{" "}
+                        interest.
+                      </p>
+                    )}
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Estimate only, using today's balance, rate and payment with half-up rounding.
+                      The lender's amortisation schedule is the authority.
+                    </p>
+                  </section>
                 )}
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Estimate only, using today's balance, rate and payment with half-up rounding. The
-                  lender's amortisation schedule is the authority.
-                </p>
-              </section>
-            )}
+              </CollapsibleContent>
+            </Collapsible>
 
             <section aria-label="Repayment history">
               <div className="mb-2 flex items-baseline justify-between gap-2">
@@ -481,14 +502,13 @@ export function LoanSheet({
                             </span>
                           </p>
                           <p className="mt-0.5 text-xs text-muted-foreground">
-                            {r.status === "allocated" ? (
-                              <>
-                                Principal {formatPaise(r.principal_paise)} · Interest{" "}
-                                {formatPaise(r.interest_paise)} · Fees {formatPaise(r.fee_paise)}
-                              </>
-                            ) : (
-                              "Unallocated — cash recorded, not yet split; principal is not reduced"
-                            )}
+                            {r.status === "allocated"
+                              ? advancedOpen
+                                ? `Principal ${formatPaise(r.principal_paise)} · Interest ${formatPaise(
+                                    r.interest_paise,
+                                  )} · Fees ${formatPaise(r.fee_paise)}`
+                                : "Payment split recorded"
+                              : "Split pending — this payment has not reduced the balance yet"}
                             {r.source === "recurring" ? " · Scheduled" : ""}
                           </p>
                           {r.note && (
@@ -497,9 +517,9 @@ export function LoanSheet({
                         </div>
                         <div className="flex flex-col items-end gap-1">
                           <Badge variant={r.status === "allocated" ? "secondary" : "outline"}>
-                            {r.status === "allocated" ? "Allocated" : "Unallocated"}
+                            {r.status === "allocated" ? "Split recorded" : "Split pending"}
                           </Badge>
-                          {loan.status !== "closed" && (
+                          {advancedOpen && loan.status !== "closed" && (
                             <Button size="sm" variant="ghost" onClick={() => setAllocating(r)}>
                               {r.status === "allocated" ? "Edit split" : "Allocate"}
                             </Button>
@@ -517,10 +537,12 @@ export function LoanSheet({
               )}
             </section>
 
-            <p className="text-xs text-muted-foreground">
-              Principal reduces the linked loan account; interest and fees are expenses. Every
-              change is recorded in the ledger and audit log.
-            </p>
+            {advancedOpen && (
+              <p className="text-xs text-muted-foreground">
+                Principal reduces the linked loan account; interest and fees are expenses. Every
+                change is recorded in the ledger and audit log.
+              </p>
+            )}
           </div>
         </SheetContent>
       </Sheet>

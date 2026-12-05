@@ -28,7 +28,7 @@ import { useRequestId } from "@/hooks/use-request-id";
 import { supabase } from "@/lib/supabase";
 import { formatDate, nowTime, todayISO, zonedToISO } from "@/lib/dates";
 import { errorMessage, isDefinitiveError } from "@/lib/ledger";
-import { formatPaise, parseRupeesToPaise } from "@/lib/money";
+import { activeCurrency, formatPaise, parseRupeesToPaise } from "@/lib/money";
 import {
   LEDGER_KEYS,
   balancesQuery,
@@ -85,7 +85,7 @@ export function UpcomingList({ userId, tz }: { userId: string; tz: string }) {
     }
     setSkipping(null);
     invalidate(qc);
-    toast.success("Occurrence skipped");
+    toast.success("Scheduled payment skipped");
   };
 
   if (isLoading)
@@ -106,8 +106,7 @@ export function UpcomingList({ userId, tz }: { userId: string; tz: string }) {
   if (!data || data.length === 0)
     return (
       <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
-        Nothing scheduled. Add an income or expense and turn on <strong>Repeat</strong> under More
-        details to create a recurring rule.
+        Nothing scheduled yet. Add an income or bill with <strong>Repeat</strong> turned on.
       </p>
     );
 
@@ -209,9 +208,9 @@ export function UpcomingList({ userId, tz }: { userId: string; tz: string }) {
       <AlertDialog open={Boolean(skipping)} onOpenChange={(o) => !o && setSkipping(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Skip this occurrence?</AlertDialogTitle>
+            <AlertDialogTitle>Skip this payment?</AlertDialogTitle>
             <AlertDialogDescription>
-              Only this scheduled item is skipped. The rest of the series stays unchanged.
+              Only this scheduled payment is skipped. The rest of the schedule stays unchanged.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -263,7 +262,7 @@ function ConfirmDialog({ row, onClose }: { row: RecurringUpcoming; onClose: () =
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className="gap-3 p-5 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>
             {isSipOccurrence(row) ? "Confirm SIP contribution" : `Confirm scheduled ${row.type}`}
@@ -274,7 +273,7 @@ function ConfirmDialog({ row, onClose }: { row: RecurringUpcoming; onClose: () =
           </DialogDescription>
         </DialogHeader>
         <div>
-          <Label htmlFor="occ-amount">Amount (₹)</Label>
+          <Label htmlFor="occ-amount">Amount ({activeCurrency()})</Label>
           <Input
             id="occ-amount"
             autoFocus
@@ -295,7 +294,7 @@ function ConfirmDialog({ row, onClose }: { row: RecurringUpcoming; onClose: () =
           </p>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={pending}>
+          <Button variant="ghost" onClick={onClose} disabled={pending}>
             Cancel
           </Button>
           <Button onClick={() => void submit()} disabled={pending}>
@@ -356,7 +355,7 @@ function EarlyRecordDialog({ row, onClose }: { row: RecurringUpcoming; onClose: 
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className="gap-3 p-5 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>
             {isSipOccurrence(row)
@@ -371,7 +370,7 @@ function EarlyRecordDialog({ row, onClose }: { row: RecurringUpcoming; onClose: 
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label htmlFor="early-amount">Amount (₹)</Label>
+            <Label htmlFor="early-amount">Amount ({activeCurrency()})</Label>
             <Input
               id="early-amount"
               autoFocus
@@ -404,7 +403,7 @@ function EarlyRecordDialog({ row, onClose }: { row: RecurringUpcoming; onClose: 
           </p>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={pending}>
+          <Button variant="ghost" onClick={onClose} disabled={pending}>
             Cancel
           </Button>
           <Button onClick={() => void submit()} disabled={pending}>
@@ -434,17 +433,17 @@ function PostponeDialog({ row, onClose }: { row: RecurringUpcoming; onClose: () 
       return;
     }
     invalidate(qc);
-    toast.success("Occurrence postponed");
+    toast.success("Payment moved");
     onClose();
   };
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className="gap-3 p-5 sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Postpone occurrence</DialogTitle>
+          <DialogTitle>Move this payment</DialogTitle>
           <DialogDescription>
-            Only this item moves. The rest of the schedule keeps its original dates.
+            Only this payment moves. The rest of the schedule keeps its original dates.
           </DialogDescription>
         </DialogHeader>
         <div>
@@ -464,7 +463,7 @@ function PostponeDialog({ row, onClose }: { row: RecurringUpcoming; onClose: () 
           </p>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={pending}>
+          <Button variant="ghost" onClick={onClose} disabled={pending}>
             Cancel
           </Button>
           <Button onClick={() => void submit()} disabled={pending || !to}>
@@ -502,7 +501,11 @@ export function RulesList({ userId, tz }: { userId: string; tz: string }) {
     }
     invalidate(qc);
     toast.success(
-      status === "paused" ? "Rule paused" : status === "ended" ? "Rule ended" : "Rule resumed",
+      status === "paused"
+        ? "Repeating item paused"
+        : status === "ended"
+          ? "Repeating item stopped"
+          : "Repeating item resumed",
     );
   };
 
@@ -515,7 +518,7 @@ export function RulesList({ userId, tz }: { userId: string; tz: string }) {
   if (isError)
     return (
       <div className="rounded-xl border p-6 text-sm">
-        Couldn't load recurring rules.{" "}
+        Couldn't load repeating items.{" "}
         <Button variant="link" onClick={() => refetch()}>
           Try again
         </Button>
@@ -524,7 +527,7 @@ export function RulesList({ userId, tz }: { userId: string; tz: string }) {
   if (!rules || rules.length === 0)
     return (
       <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
-        No recurring rules yet. Turn on <strong>Repeat</strong> while adding an income or expense.
+        Nothing repeats yet. Turn on <strong>Repeat</strong> while adding an income or bill.
       </p>
     );
 
@@ -606,7 +609,7 @@ export function RulesList({ userId, tz }: { userId: string; tz: string }) {
                     </Button>
                   )}
                   <Button size="sm" variant="ghost" onClick={() => setEnding(rule)}>
-                    End
+                    Stop
                   </Button>
                 </div>
               )}
@@ -618,9 +621,9 @@ export function RulesList({ userId, tz }: { userId: string; tz: string }) {
       <AlertDialog open={Boolean(ending)} onOpenChange={(o) => !o && setEnding(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>End this recurring rule?</AlertDialogTitle>
+            <AlertDialogTitle>Stop repeating this item?</AlertDialogTitle>
             <AlertDialogDescription>
-              Future unposted occurrences are removed and no new ones are created. Transactions
+              Future scheduled payments are removed and no new ones are created. Transactions
               already recorded stay in your ledger.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -633,7 +636,7 @@ export function RulesList({ userId, tz }: { userId: string; tz: string }) {
                 if (ending) void setStatus(ending, "ended").then(() => setEnding(null));
               }}
             >
-              End rule
+              Stop repeating
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

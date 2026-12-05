@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/lib/supabase";
+import type { QuickAddPreset } from "@/components/ledger/LedgerSheetContext";
 import { useRequestId } from "@/hooks/use-request-id";
 import { APP_TIMEZONE, todayISO, formatDate, nowTime, zonedParts, zonedToISO } from "@/lib/dates";
 import { FREQUENCY_OPTIONS } from "@/lib/recurrence";
@@ -34,7 +35,7 @@ import {
   refundRemaining,
   type EntryType,
 } from "@/lib/ledger";
-import { formatPaise, parseRupeesToPaise } from "@/lib/money";
+import { activeCurrency, formatPaise, parseRupeesToPaise } from "@/lib/money";
 import {
   LEDGER_KEYS,
   balancesQuery,
@@ -45,6 +46,7 @@ import {
   type TxnRow,
 } from "@/lib/queries";
 import { cn } from "@/lib/utils";
+import { CategoryPicker } from "@/components/ledger/CategoryPicker";
 
 const TYPES: { value: EntryType; label: string }[] = [
   { value: "expense", label: "Expense" },
@@ -85,12 +87,14 @@ export function TransactionSheet({
   userId,
   open,
   onOpenChange,
+  preset,
   edit,
   refundSource,
 }: {
   userId: string;
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  preset: QuickAddPreset | null;
   edit: TxnRow | null;
   refundSource: TxnRow | null;
 }) {
@@ -124,6 +128,7 @@ export function TransactionSheet({
           <TransactionForm
             key={edit?.id ?? refundSource?.id ?? "new"}
             userId={userId}
+            preset={preset}
             edit={edit}
             refundSource={refundSource}
             onDone={() => {
@@ -142,12 +147,14 @@ export function TransactionSheet({
 
 function TransactionForm({
   userId,
+  preset,
   edit,
   refundSource,
   onDone,
   onBlocked,
 }: {
   userId: string;
+  preset: QuickAddPreset | null;
   edit: TxnRow | null;
   refundSource: TxnRow | null;
   onDone: () => void;
@@ -186,7 +193,7 @@ function TransactionForm({
     );
   const sourceRemaining = refundRemaining(displayAmount("expense", sourceEntries), sourceRefunded);
   const [type, setType] = useState<EntryType>(
-    (edit?.type as EntryType) ?? (refundSource ? "refund" : "expense"),
+    (edit?.type as EntryType) ?? (refundSource ? "refund" : (preset?.type ?? "expense")),
   );
   const [amount, setAmount] = useState(
     edit ? paiseToInput(displayAmount(edit.type, editEntries)) : "",
@@ -220,9 +227,9 @@ function TransactionForm({
   const [showMore, setShowMore] = useState(
     Boolean(edit?.merchant || edit?.description || edit?.payment_method),
   );
-  // Older entries were stored with an artificial noon; never present that as an actual time.
-  const [exactTime, setExactTime] = useState(edit ? edit.time_precision !== "date" : true);
-  const [repeat, setRepeat] = useState(false);
+  // Most everyday entries only need a date. An exact time stays optional.
+  const [exactTime, setExactTime] = useState(edit ? edit.time_precision !== "date" : false);
+  const [repeat, setRepeat] = useState(Boolean(preset?.repeatMonthly));
   const [frequency, setFrequency] = useState<Frequency>("monthly");
   const [intervalCount, setIntervalCount] = useState(1);
   const [endDate, setEndDate] = useState("");
@@ -254,12 +261,16 @@ function TransactionForm({
     );
   }, [categories, kind, recent, categoryId]);
   useEffect(() => {
-    if (categoryId || edit || type === "transfer" || uncertain) return;
+    if (!preset?.categoryHint || categoryId || edit || refundSource) return;
+    const hint = preset.categoryHint.toLowerCase();
+    const match = catOptions.find((c) => c.name.toLowerCase().includes(hint));
+    if (match) setCategoryId(match.id);
+  }, [preset, categoryId, edit, refundSource, catOptions]);
+  useEffect(() => {
+    if (categoryId || edit || type === "transfer" || uncertain || preset?.categoryHint) return;
     const last = recent.find((id) => catOptions.some((c) => c.id === id));
     if (last) setCategoryId(last);
-  }, [recent, catOptions, categoryId, edit, type, uncertain]);
-  const chips = catOptions.slice(0, 8);
-  const selectedNotInChips = categoryId && !chips.some((c) => c.id === categoryId);
+  }, [recent, catOptions, categoryId, edit, type, uncertain, preset?.categoryHint]);
 
   const prefilled = useRef(false);
   useEffect(() => {
@@ -431,7 +442,7 @@ function TransactionForm({
 
   return (
     <form
-      className="space-y-4 p-4 pt-2"
+      className="space-y-3 px-4 pb-4 pt-1"
       onSubmit={(e) => {
         e.preventDefault();
         if (!save.isPending) save.mutate(false);
@@ -439,7 +450,7 @@ function TransactionForm({
     >
       <fieldset
         disabled={save.isPending || uncertain}
-        className="min-w-0 space-y-4 disabled:opacity-70"
+        className="min-w-0 space-y-3 disabled:opacity-70"
       >
         {!edit && type !== "refund" && (
           <div
@@ -460,7 +471,7 @@ function TransactionForm({
                   setFormError(null);
                 }}
                 className={cn(
-                  "min-h-10 rounded-md text-sm font-medium text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring",
+                  "min-h-8 rounded-md text-sm font-medium text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring",
                   type === t.value && "bg-background text-foreground shadow-xs",
                 )}
               >
@@ -470,23 +481,35 @@ function TransactionForm({
           </div>
         )}
 
-        <div>
-          <Label htmlFor="txn-amount">Amount (₹)</Label>
-          <Input
-            id="txn-amount"
-            ref={amountRef}
-            autoFocus
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="0.00"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            className="mt-1 h-14 text-2xl font-semibold tabular-nums"
-          />
+        <div className="grid grid-cols-[minmax(0,1fr)_8.5rem] items-end gap-3">
+          <div>
+            <Label htmlFor="txn-amount">Amount ({activeCurrency()})</Label>
+            <Input
+              id="txn-amount"
+              ref={amountRef}
+              autoFocus
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="0.00"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="mt-1 h-11 text-xl font-semibold tabular-nums"
+            />
+          </div>
+          <div>
+            <Label htmlFor="txn-date">Date</Label>
+            <Input
+              id="txn-date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="mt-1"
+            />
+          </div>
         </div>
 
         {type === "refund" && !edit && (
-          <div className="flex items-start justify-between gap-3 rounded-lg bg-muted p-3">
+          <div className="flex items-start justify-between gap-3 rounded-lg bg-muted px-3 py-2">
             <div className="min-w-0">
               <p className="text-sm font-medium">Refund for</p>
               <p className="truncate text-sm text-muted-foreground">
@@ -509,7 +532,7 @@ function TransactionForm({
           </div>
         )}
 
-        <div className={cn("grid gap-3", type === "transfer" && "sm:grid-cols-2")}>
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <Label>
               {type === "transfer" ? "From" : type === "expense" ? "Paid from" : "Received into"}
@@ -527,7 +550,7 @@ function TransactionForm({
               </SelectContent>
             </Select>
           </div>
-          {type === "transfer" && (
+          {type === "transfer" ? (
             <div>
               <Label>To</Label>
               <Select value={toAccountId} onValueChange={setToAccountId}>
@@ -545,98 +568,106 @@ function TransactionForm({
                 </SelectContent>
               </Select>
             </div>
+          ) : (
+            <div>
+              <Label>Category</Label>
+              <CategoryPicker
+                userId={userId}
+                kind={kind}
+                options={catOptions}
+                recent={recent}
+                value={categoryId}
+                onChange={setCategoryId}
+              />
+            </div>
           )}
         </div>
 
-        {type !== "transfer" && (
-          <fieldset>
-            <legend className="text-sm font-medium">Category</legend>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {chips.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-pressed={categoryId === c.id}
-                  onClick={() => setCategoryId(c.id)}
-                  className={cn(
-                    "min-h-9 rounded-full border px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring",
-                    categoryId === c.id
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "hover:bg-muted",
-                  )}
-                >
-                  {c.name}
-                </button>
-              ))}
-              {catOptions.length > chips.length && (
-                <Select value={selectedNotInChips ? categoryId : ""} onValueChange={setCategoryId}>
-                  <SelectTrigger
-                    className={cn(
-                      "h-9 w-auto rounded-full",
-                      selectedNotInChips && "border-primary",
-                    )}
-                    aria-label="More categories"
-                  >
-                    <SelectValue placeholder="More…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {catOptions.slice(chips.length).map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
-          </fieldset>
-        )}
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <Label htmlFor="txn-date">Date</Label>
-            <Input
-              id="txn-date"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="mt-1"
-            />
-          </div>
-          {exactTime ? (
-            <div>
-              <Label htmlFor="txn-time">Time</Label>
-              <Input
-                id="txn-time"
-                type="time"
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-                className="mt-1"
-              />
-            </div>
-          ) : (
-            <div className="flex flex-col justify-end">
-              <p className="text-xs text-muted-foreground">
-                This entry was saved as a date only. No exact time is recorded.
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-2 self-start"
-                onClick={() => setExactTime(true)}
-              >
-                Add exact time
-              </Button>
-            </div>
-          )}
+        <div>
+          <Label htmlFor="txn-desc">Note (optional)</Label>
+          <Input
+            id="txn-desc"
+            value={description}
+            maxLength={500}
+            placeholder="What was this for?"
+            onChange={(e) => setDescription(e.target.value)}
+            className="mt-1"
+          />
         </div>
 
         {futureEntry && (
-          <p className="rounded-md bg-muted p-3 text-xs text-muted-foreground">
+          <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
             Future-dated. It is recorded now, but won&apos;t affect balances, recent activity or
             summaries until {formatDate(occurredPreview, tz)}.
           </p>
+        )}
+
+        {!edit && (type === "expense" || type === "income") && (
+          <div className="rounded-lg border">
+            <div className="flex items-center justify-between gap-3 px-3 py-1.5">
+              <div className="min-w-0">
+                <Label htmlFor="txn-repeat">Repeating payment</Label>
+                <p className="text-xs text-muted-foreground">
+                  Salary, subscriptions and regular bills.
+                </p>
+              </div>
+              <Switch id="txn-repeat" checked={repeat} onCheckedChange={setRepeat} />
+            </div>
+            {repeat && (
+              <div className="space-y-2 border-t px-3 py-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <Label htmlFor="txn-freq">Frequency</Label>
+                    <Select value={frequency} onValueChange={(v) => setFrequency(v as Frequency)}>
+                      <SelectTrigger id="txn-freq" className="mt-1 w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {FREQUENCY_OPTIONS.map((f) => (
+                          <SelectItem key={f.value} value={f.value}>
+                            {f.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="txn-interval">Every</Label>
+                    <Input
+                      id="txn-interval"
+                      type="number"
+                      min={1}
+                      max={24}
+                      value={intervalCount}
+                      onChange={(e) =>
+                        setIntervalCount(Math.min(24, Math.max(1, Number(e.target.value) || 1)))
+                      }
+                      className="mt-1"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 items-end gap-2">
+                  <div>
+                    <Label htmlFor="txn-end">Ends (optional)</Label>
+                    <Input
+                      id="txn-end"
+                      type="date"
+                      min={date}
+                      value={endDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      className="mt-1"
+                    />
+                  </div>
+                  <div className="flex h-9 items-center justify-between gap-2">
+                    <Label htmlFor="txn-auto" className="text-sm">
+                      Record automatically
+                    </Label>
+                    <Switch id="txn-auto" checked={autoPost} onCheckedChange={setAutoPost} />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
         )}
 
         <button
@@ -646,10 +677,42 @@ function TransactionForm({
           className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ChevronDown className={cn("size-4 transition-transform", showMore && "rotate-180")} />{" "}
-          More details
+          More details (optional)
         </button>
         {showMore && (
           <div className="space-y-3">
+            <div>
+              <Label htmlFor="txn-time">Time</Label>
+              {exactTime ? (
+                <div className="mt-1 flex gap-2">
+                  <Input
+                    id="txn-time"
+                    type="time"
+                    value={time}
+                    onChange={(e) => setTime(e.target.value)}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setExactTime(false)}
+                  >
+                    Use date only
+                  </Button>
+                </div>
+              ) : (
+                <div className="mt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setExactTime(true)}
+                  >
+                    Add exact time
+                  </Button>
+                </div>
+              )}
+            </div>
             <div>
               <Label htmlFor="txn-merchant">Merchant / payee</Label>
               <Input
@@ -657,16 +720,6 @@ function TransactionForm({
                 value={merchant}
                 maxLength={120}
                 onChange={(e) => setMerchant(e.target.value)}
-                className="mt-1"
-              />
-            </div>
-            <div>
-              <Label htmlFor="txn-desc">Description</Label>
-              <Input
-                id="txn-desc"
-                value={description}
-                maxLength={500}
-                onChange={(e) => setDescription(e.target.value)}
                 className="mt-1"
               />
             </div>
@@ -681,78 +734,6 @@ function TransactionForm({
                 className="mt-1"
               />
             </div>
-            {!edit && (type === "expense" || type === "income") && (
-              <div className="space-y-3 rounded-lg border p-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <Label htmlFor="txn-repeat">Repeat this transaction</Label>
-                    <p className="text-xs text-muted-foreground">
-                      Creates a recurring rule from this {type}.
-                    </p>
-                  </div>
-                  <Switch id="txn-repeat" checked={repeat} onCheckedChange={setRepeat} />
-                </div>
-                {repeat && (
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <Label htmlFor="txn-freq">Frequency</Label>
-                        <Select
-                          value={frequency}
-                          onValueChange={(v) => setFrequency(v as Frequency)}
-                        >
-                          <SelectTrigger id="txn-freq" className="mt-1 w-full">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {FREQUENCY_OPTIONS.map((f) => (
-                              <SelectItem key={f.value} value={f.value}>
-                                {f.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div>
-                        <Label htmlFor="txn-interval">Every</Label>
-                        <Input
-                          id="txn-interval"
-                          type="number"
-                          min={1}
-                          max={24}
-                          value={intervalCount}
-                          onChange={(e) =>
-                            setIntervalCount(Math.min(24, Math.max(1, Number(e.target.value) || 1)))
-                          }
-                          className="mt-1"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <Label htmlFor="txn-end">Ends (optional)</Label>
-                      <Input
-                        id="txn-end"
-                        type="date"
-                        min={date}
-                        value={endDate}
-                        onChange={(e) => setEndDate(e.target.value)}
-                        className="mt-1"
-                      />
-                    </div>
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <Label htmlFor="txn-auto">Post automatically</Label>
-                        <p className="text-xs text-muted-foreground">
-                          Off by default. Automatic posting records expected activity; it does not
-                          verify or make the payment.
-                        </p>
-                      </div>
-                      <Switch id="txn-auto" checked={autoPost} onCheckedChange={setAutoPost} />
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
         )}
       </fieldset>
@@ -763,7 +744,7 @@ function TransactionForm({
       )}
 
       <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-col-reverse gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur sm:flex-row sm:justify-end">
-        {!edit && !refundSource && (
+        {!edit && !refundSource && !preset?.repeatMonthly && (
           <Button
             type="button"
             variant="outline"

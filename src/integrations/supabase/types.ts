@@ -565,14 +565,14 @@ isOneToOne: false
                   ]
                 },"user_preferences": {
                   Row: {
-                    "created_at": string,"currency": string,"date_format": string,"default_account_id": string | null,"theme": string,"timezone": string,"updated_at": string,"user_id": string
+                    "created_at": string,"currency": string,"date_format": string,"default_account_id": string | null,"theme": string,"time_format": string,"timezone": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"currency"?: string,"date_format"?: string,"default_account_id"?: string | null,"theme"?: string,"timezone"?: string,"updated_at"?: string,"user_id": string
+                    "created_at"?: string,"currency"?: string,"date_format"?: string,"default_account_id"?: string | null,"theme"?: string,"time_format"?: string,"timezone"?: string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"currency"?: string,"date_format"?: string,"default_account_id"?: string | null,"theme"?: string,"timezone"?: string,"updated_at"?: string,"user_id"?: string
+                    "created_at"?: string,"currency"?: string,"date_format"?: string,"default_account_id"?: string | null,"theme"?: string,"time_format"?: string,"timezone"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {

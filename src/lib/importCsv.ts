@@ -223,7 +223,7 @@ export function parseImportRows(args: {
     const rawAmount = cell(raw, mapping, "amount");
     const amountPaise = parseRupeesToPaise(rawAmount);
     if (amountPaise === null || amountPaise <= 0)
-      errors.push("Amount must be a positive rupee value with up to 2 decimals");
+      errors.push("Amount must be a positive value with up to 2 decimals");
 
     const rawAccount = cell(raw, mapping, "account");
     let account: ImportAccount | undefined;

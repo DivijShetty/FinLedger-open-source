@@ -50,7 +50,7 @@ import {
 } from "@/lib/accounts";
 import { todayISO } from "@/lib/dates";
 import { EntryValidationError, errorMessage, isDefinitiveError } from "@/lib/ledger";
-import { formatPaise, parseRupeesToPaise } from "@/lib/money";
+import { activeCurrency, formatPaise, parseRupeesToPaise } from "@/lib/money";
 import { LEDGER_KEYS, balancesQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
@@ -131,7 +131,7 @@ function AccountsPage() {
       <AccountList rows={active} onEdit={setEditing} onArchive={requestArchive} />
       {rows.some((r) => r.type === "investment") && (
         <p className="mt-3 text-xs text-muted-foreground">
-          Investment accounts are managed with their holdings under Planning → Investments.
+          Investment accounts are managed with their holdings on the Investments page.
         </p>
       )}
       {archived.length > 0 && (
@@ -397,7 +397,7 @@ function AddAccountDialog({
         onOpenChange(o);
       }}
     >
-      <DialogContent className="max-h-[92dvh] overflow-y-auto">
+      <DialogContent className="max-h-[92dvh] gap-3 overflow-y-auto p-5 sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Add account</DialogTitle>
           <DialogDescription>
@@ -405,7 +405,7 @@ function AddAccountDialog({
           </DialogDescription>
         </DialogHeader>
         <form
-          className="space-y-4"
+          className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (!save.isPending) save.mutate();
@@ -413,7 +413,7 @@ function AddAccountDialog({
         >
           <fieldset
             disabled={save.isPending || uncertain}
-            className="min-w-0 space-y-4 disabled:opacity-70"
+            className="min-w-0 space-y-3 disabled:opacity-70"
           >
             <div>
               <Label htmlFor="acc-name">Name</Label>
@@ -440,13 +440,15 @@ function AddAccountDialog({
                 </SelectContent>
               </Select>
               <p className="mt-1 text-xs text-muted-foreground">
-                Investment accounts are created with a holding under Planning → Investments.
+                Investment accounts are created with a holding on the Investments page.
               </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor="acc-open">
-                  {isLiabilityType(type) ? "Amount owed (₹)" : "Opening balance (₹)"}
+                  {isLiabilityType(type)
+                    ? `Amount owed (${activeCurrency()})`
+                    : `Opening balance (${activeCurrency()})`}
                 </Label>
                 <Input
                   id="acc-open"
@@ -547,7 +549,7 @@ function EditAccountDialog({ account, onClose }: { account: Acc; onClose: () => 
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto">
+      <DialogContent className="max-h-[92dvh] gap-3 overflow-y-auto p-5 sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Edit account</DialogTitle>
           <DialogDescription>
@@ -555,7 +557,7 @@ function EditAccountDialog({ account, onClose }: { account: Acc; onClose: () => 
           </DialogDescription>
         </DialogHeader>
         <form
-          className="space-y-4"
+          className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             save.mutate();

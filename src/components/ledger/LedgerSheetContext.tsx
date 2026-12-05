@@ -1,8 +1,14 @@
 import { createContext, useContext } from "react";
 import type { TxnRow } from "@/lib/queries";
 
+export type QuickAddPreset = {
+  type?: "expense" | "income";
+  repeatMonthly?: boolean;
+  categoryHint?: string;
+};
+
 export type LedgerSheetApi = {
-  openQuickAdd: () => void;
+  openQuickAdd: (preset?: QuickAddPreset) => void;
   openEdit: (txn: TxnRow) => void;
   openRefund: (expense: TxnRow) => void;
 };

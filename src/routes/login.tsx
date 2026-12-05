@@ -1,8 +1,16 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Landmark, ShieldCheck } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+// Email/password sign-in exists only in the development server and only when
+// it talks to a loopback Supabase stack. Production builds replace
+// import.meta.env.DEV with false, so this is removed from the shipped bundle.
+const localDevAuth =
+  import.meta.env.DEV &&
+  /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(import.meta.env["VITE_SUPABASE_URL"] ?? "");
 
 export const Route = createFileRoute("/login")({
   ssr: false,
@@ -34,6 +42,8 @@ function readOAuthError(): string | null {
 function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(() => readOAuthError());
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
 
   async function signIn() {
     setBusy(true);
@@ -50,6 +60,22 @@ function LoginPage() {
       );
       setBusy(false);
     }
+  }
+
+  async function signInLocal(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const { error: err } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    if (err) {
+      setError(err.message);
+      setBusy(false);
+      return;
+    }
+    window.location.assign("/dashboard");
   }
 
   return (
@@ -73,6 +99,37 @@ function LoginPage() {
           >
             {error}
           </p>
+        )}
+        {localDevAuth && (
+          <div className="mt-6 border-t pt-5">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Local development
+            </p>
+            <form className="mt-3 space-y-3" onSubmit={signInLocal}>
+              <Input
+                type="email"
+                required
+                autoComplete="username"
+                placeholder="Email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+              <Input
+                type="password"
+                required
+                autoComplete="current-password"
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <Button type="submit" variant="outline" className="h-10 w-full" disabled={busy}>
+                {busy ? "Signing in…" : "Sign in with email"}
+              </Button>
+            </form>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Sign-in for the local database only. Not part of production builds.
+            </p>
+          </div>
         )}
         <p className="mt-6 flex items-start gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" />

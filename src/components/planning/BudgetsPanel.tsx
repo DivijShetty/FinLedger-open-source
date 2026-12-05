@@ -34,7 +34,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import { currentMonthISO, formatMonth, shiftMonthISO } from "@/lib/dates";
 import { EntryValidationError, errorMessage } from "@/lib/ledger";
-import { formatPaise, parseRupeesToPaise } from "@/lib/money";
+import { activeCurrency, formatPaise, parseRupeesToPaise } from "@/lib/money";
 import { budgetProgress, type BudgetState } from "@/lib/loans";
 import { budgetSpendingQuery, budgetsQuery, categoriesQuery, type BudgetRow } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -354,7 +354,7 @@ function BudgetDialog({
     mutationFn: async () => {
       const paise = parseRupeesToPaise(amount);
       if (paise === null || paise <= 0)
-        throw new EntryValidationError("Enter the limit as a rupee amount with up to 2 decimals");
+        throw new EntryValidationError("Enter the limit as an amount with up to 2 decimals");
       if (!name.trim()) throw new EntryValidationError("Give this budget a name");
       if (scope === "category" && !categoryId)
         throw new EntryValidationError("Choose an expense category");
@@ -390,7 +390,7 @@ function BudgetDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
-      <DialogContent>
+      <DialogContent className="gap-3 p-5 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>
             {budget ? "Edit budget" : scope === "overall" ? "Overall budget" : "Category budget"}
@@ -400,13 +400,13 @@ function BudgetDialog({
           </DialogDescription>
         </DialogHeader>
         <form
-          className="space-y-4"
+          className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (!save.isPending) save.mutate();
           }}
         >
-          <fieldset disabled={save.isPending} className="space-y-4 disabled:opacity-70">
+          <fieldset disabled={save.isPending} className="space-y-3 disabled:opacity-70">
             {!budget && scope === "category" && (
               <div>
                 <Label>Category</Label>
@@ -442,7 +442,7 @@ function BudgetDialog({
               />
             </div>
             <div>
-              <Label htmlFor="budget-amount">Monthly limit (₹)</Label>
+              <Label htmlFor="budget-amount">Monthly limit ({activeCurrency()})</Label>
               <Input
                 id="budget-amount"
                 inputMode="decimal"
@@ -458,7 +458,7 @@ function BudgetDialog({
               </p>
             )}
             <DialogFooter>
-              <Button variant="outline" type="button" onClick={onClose} disabled={save.isPending}>
+              <Button variant="ghost" type="button" onClick={onClose} disabled={save.isPending}>
                 Cancel
               </Button>
               <Button type="submit" disabled={save.isPending}>

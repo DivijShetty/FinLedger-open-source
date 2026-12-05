@@ -79,7 +79,21 @@ describe("transaction CSV export", () => {
     expect(row[TXN_CSV_HEADERS.indexOf("Account")]).toBe("Everyday account");
     expect(row[TXN_CSV_HEADERS.indexOf("To account")]).toBe("Savings");
     expect(row[TXN_CSV_HEADERS.indexOf("Amount (paise)")]).toBe(100000);
-    expect(row[TXN_CSV_HEADERS.indexOf("Amount (INR)")]).toBe("1000.00");
+    expect(row[TXN_CSV_HEADERS.indexOf("Amount")]).toBe("1000.00");
+    expect(row[TXN_CSV_HEADERS.indexOf("Currency")]).toBe("INR");
+  });
+
+  it("records the chosen currency code without converting the amount", () => {
+    const rows = transactionCsvRows(
+      [exportTxn({ id: "t3", type: "expense" })],
+      accounts,
+      "Asia/Kolkata",
+      "USD",
+    );
+    const row = rows[0]!;
+    expect(row[TXN_CSV_HEADERS.indexOf("Currency")]).toBe("USD");
+    expect(row[TXN_CSV_HEADERS.indexOf("Amount")]).toBe("125.50");
+    expect(row[TXN_CSV_HEADERS.indexOf("Amount (paise)")]).toBe(12550);
   });
 
   it("keeps a single-entry expense exact and neutralises hostile merchant text", () => {

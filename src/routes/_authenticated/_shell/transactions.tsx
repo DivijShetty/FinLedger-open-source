@@ -9,7 +9,16 @@ import {
 
 import { z } from "zod";
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, ChevronLeft, ChevronRight, Loader2, Plus, Search, X } from "lucide-react";
+import {
+  ArrowLeftRight,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/app/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -129,9 +138,9 @@ const ALL = "all";
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 const TABS: { value: "all" | "upcoming" | "rules"; label: string }[] = [
-  { value: "all", label: "All transactions" },
-  { value: "upcoming", label: "Upcoming" },
-  { value: "rules", label: "Recurring rules" },
+  { value: "all", label: "All" },
+  { value: "upcoming", label: "Scheduled" },
+  { value: "rules", label: "Repeating" },
 ];
 
 type Period = "all" | "this-month" | "last-month" | "30d" | "this-year";
@@ -194,6 +203,7 @@ function TransactionsPage() {
   });
   const accName = new Map(accounts.map((a) => [a.account_id, a.name]));
   const [q, setQ] = useState(search.q);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   useEffect(() => setQ(search.q), [search.q]);
   useEffect(() => {
     const t = setTimeout(() => {
@@ -205,9 +215,10 @@ function TransactionsPage() {
 
   const set = (patch: Partial<typeof search>) =>
     navigate({ to: ".", search: (p) => ({ ...p, ...patch, page: patch.page ?? 1 }) });
-  const hasFilters = Boolean(
-    search.q || search.from || search.to || search.account || search.category || search.type,
-  );
+  const filterCount = [search.from, search.to, search.account, search.category, search.type].filter(
+    Boolean,
+  ).length;
+  const hasFilters = Boolean(search.q) || filterCount > 0;
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
   const today = todayISO(new Date(), tz);
   const activePeriod: Period | "custom" = (() => {
@@ -225,7 +236,7 @@ function TransactionsPage() {
       <PageHeader
         title="Transactions"
         actions={
-          <Button onClick={openQuickAdd}>
+          <Button onClick={() => openQuickAdd()}>
             <Plus className="size-4" /> Add
           </Button>
         }
@@ -264,8 +275,8 @@ function TransactionsPage() {
         <RulesList userId={user.id} tz={tz} />
       ) : (
         <>
-          <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="relative sm:col-span-2 lg:col-span-3">
+          <div className="mb-4 space-y-2">
+            <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 aria-label="Search merchant or description"
@@ -275,103 +286,116 @@ function TransactionsPage() {
                 className="pl-9"
               />
             </div>
-            <div
-              className="flex flex-wrap gap-1.5 sm:col-span-2 lg:col-span-3"
-              role="group"
-              aria-label="Date period"
-            >
-              {PERIODS.map((p) => (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Date period">
+                {PERIODS.map((p) => (
+                  <Button
+                    key={p.value}
+                    type="button"
+                    size="sm"
+                    variant={activePeriod === p.value ? "default" : "outline"}
+                    aria-pressed={activePeriod === p.value}
+                    onClick={() =>
+                      p.value === "all"
+                        ? set({ from: "", to: "" })
+                        : set(periodRange(p.value, today))
+                    }
+                  >
+                    {p.label}
+                  </Button>
+                ))}
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-expanded={filtersOpen}
+                onClick={() => setFiltersOpen((v) => !v)}
+              >
+                <SlidersHorizontal className="size-4" />
+                Filters{filterCount > 0 ? ` (${filterCount})` : ""}
+              </Button>
+              {hasFilters && (
                 <Button
-                  key={p.value}
-                  type="button"
+                  variant="ghost"
                   size="sm"
-                  variant={activePeriod === p.value ? "default" : "outline"}
-                  aria-pressed={activePeriod === p.value}
-                  onClick={() =>
-                    p.value === "all" ? set({ from: "", to: "" }) : set(periodRange(p.value, today))
-                  }
+                  onClick={() => {
+                    setQ("");
+                    navigate({
+                      to: ".",
+                      search: {
+                        page: 1,
+                        tab: search.tab,
+                        q: "",
+                        from: "",
+                        to: "",
+                        account: "",
+                        category: "",
+                        type: "",
+                        txn: "",
+                      },
+                    });
+                  }}
                 >
-                  {p.label}
+                  <X className="size-4" /> Clear
                 </Button>
-              ))}
+              )}
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <Label htmlFor="f-from" className="text-xs">
-                  From
-                </Label>
-                <Input
-                  id="f-from"
-                  type="date"
-                  value={search.from}
-                  onChange={(e) => set({ from: e.target.value })}
+            {filtersOpen && (
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <Label htmlFor="f-from" className="text-xs">
+                      From
+                    </Label>
+                    <Input
+                      id="f-from"
+                      type="date"
+                      value={search.from}
+                      onChange={(e) => set({ from: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="f-to" className="text-xs">
+                      To
+                    </Label>
+                    <Input
+                      id="f-to"
+                      type="date"
+                      value={search.to}
+                      onChange={(e) => set({ to: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <FilterSelect
+                  label="Account"
+                  value={search.account}
+                  onChange={(v) => set({ account: v })}
+                  options={accounts.map((a) => ({
+                    value: a.account_id,
+                    label: a.name + (a.archived_at ? " (archived)" : ""),
+                  }))}
                 />
+                <div className="grid grid-cols-2 gap-2">
+                  <FilterSelect
+                    label="Category"
+                    value={search.category}
+                    onChange={(v) => set({ category: v })}
+                    options={categories.map((c) => ({
+                      value: c.id,
+                      label: c.name + (c.kind === "income" ? " (income)" : ""),
+                    }))}
+                  />
+                  <FilterSelect
+                    label="Type"
+                    value={search.type}
+                    onChange={(v) => set({ type: v })}
+                    options={Object.entries(TYPE_LABEL).map(([value, label]) => ({ value, label }))}
+                  />
+                </div>
               </div>
-              <div>
-                <Label htmlFor="f-to" className="text-xs">
-                  To
-                </Label>
-                <Input
-                  id="f-to"
-                  type="date"
-                  value={search.to}
-                  onChange={(e) => set({ to: e.target.value })}
-                />
-              </div>
-            </div>
-            <FilterSelect
-              label="Account"
-              value={search.account}
-              onChange={(v) => set({ account: v })}
-              options={accounts.map((a) => ({
-                value: a.account_id,
-                label: a.name + (a.archived_at ? " (archived)" : ""),
-              }))}
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <FilterSelect
-                label="Category"
-                value={search.category}
-                onChange={(v) => set({ category: v })}
-                options={categories.map((c) => ({
-                  value: c.id,
-                  label: c.name + (c.kind === "income" ? " (income)" : ""),
-                }))}
-              />
-              <FilterSelect
-                label="Type"
-                value={search.type}
-                onChange={(v) => set({ type: v })}
-                options={Object.entries(TYPE_LABEL).map(([value, label]) => ({ value, label }))}
-              />
-            </div>
+            )}
           </div>
-          {hasFilters && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="mb-3"
-              onClick={() => {
-                setQ("");
-                navigate({
-                  to: ".",
-                  search: {
-                    page: 1,
-                    tab: search.tab,
-                    q: "",
-                    from: "",
-                    to: "",
-                    account: "",
-                    category: "",
-                    type: "",
-                    txn: "",
-                  },
-                });
-              }}
-            >
-              <X className="size-4" /> Clear filters
-            </Button>
-          )}
 
           {isLoading ? (
             <div className="flex justify-center p-10">
@@ -736,11 +760,7 @@ function TxnDetailSheet({
                         )}
                       </p>
                       <p className="text-muted-foreground">
-                        {new Intl.DateTimeFormat("en-GB", {
-                          timeZone: tz,
-                          dateStyle: "short",
-                          timeStyle: "short",
-                        }).format(new Date(a.created_at))}
+                        {formatDate(a.created_at, tz)} · {formatTime(a.created_at, tz)}
                       </p>
                     </li>
                   ))}

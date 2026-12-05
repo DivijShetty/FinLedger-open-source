@@ -1,14 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
+  CURRENCIES,
+  activeCurrency,
   availableBalance,
+  currencyName,
   formatPaise,
+  isCurrency,
   ledgerNetWorth,
   parseRupeesToPaise,
   savingsRate,
+  setDisplayCurrency,
   totalLiabilities,
 } from "@/lib/money";
 import { openingBalanceToLedger } from "@/lib/accounts";
-import { formatDate } from "@/lib/dates";
+import { APP_TIMEZONE, formatDate, formatTime } from "@/lib/dates";
 
 describe("money", () => {
   it("formats paise in Indian grouping", () => {
@@ -26,6 +31,45 @@ describe("money", () => {
   });
   it("salary edited from ₹20,000 to ₹19,500 is stored as the actual amount", () => {
     expect(parseRupeesToPaise("19500")).toBe(1950000);
+  });
+});
+
+describe("currency preference", () => {
+  afterEach(() => setDisplayCurrency("INR"));
+
+  it("relabels the same integer amount without converting it", () => {
+    expect(formatPaise(1000050, "INR")).toBe("₹10,000.50");
+    expect(formatPaise(1000050, "USD")).toBe("$10,000.50");
+    expect(formatPaise(1000050, "EUR")).toBe("€10,000.50");
+    expect(formatPaise(-1000050, "USD")).toBe("−$10,000.50");
+  });
+
+  it("applies the active currency until it is changed again", () => {
+    expect(activeCurrency()).toBe("INR");
+    setDisplayCurrency("USD");
+    expect(formatPaise(1000050)).toBe("$10,000.50");
+    setDisplayCurrency("INR");
+    expect(formatPaise(1000050)).toBe("₹10,000.50");
+  });
+
+  it("accepts only supported two-decimal ISO codes", () => {
+    expect(CURRENCIES).toContain("INR");
+    expect(isCurrency("USD")).toBe(true);
+    expect(isCurrency("JPY")).toBe(false);
+    expect(isCurrency("KWD")).toBe(false);
+    expect(isCurrency("XYZ")).toBe(false);
+    expect(isCurrency(undefined)).toBe(false);
+    setDisplayCurrency("XYZ");
+    expect(activeCurrency()).toBe("INR");
+  });
+
+  it("falls back to INR when formatting an unsupported code", () => {
+    expect(formatPaise(1000050, "XYZ")).toBe("₹10,000.50");
+  });
+
+  it("names currencies for the picker", () => {
+    expect(currencyName("USD")).toBe("US Dollar");
+    expect(currencyName("INR")).toBe("Indian Rupee");
   });
 });
 
@@ -66,7 +110,24 @@ describe("ledger calculations", () => {
 });
 
 describe("dates", () => {
-  it("formats as DD/MM/YYYY", () => {
+  it("defaults to DD/MM/YYYY", () => {
     expect(formatDate("2026-12-03")).toBe("03/12/2026");
+  });
+  it("formats a date in each supported format without ambiguity", () => {
+    expect(formatDate("2026-12-03", APP_TIMEZONE, "DD/MM/YYYY")).toBe("03/12/2026");
+    expect(formatDate("2026-12-03", APP_TIMEZONE, "MM/DD/YYYY")).toBe("12/03/2026");
+    expect(formatDate("2026-12-03", APP_TIMEZONE, "YYYY-MM-DD")).toBe("2026-12-03");
+    expect(formatDate("2026-12-03", APP_TIMEZONE, "DD MMM YYYY")).toBe("03 Dec 2026");
+  });
+  it("converts an instant to the chosen calendar date in the chosen zone", () => {
+    // 2026-12-02T20:00Z is 03 Dec 01:30 in Kolkata (+05:30).
+    const instant = "2026-12-02T20:00:00.000Z";
+    expect(formatDate(instant, "Asia/Kolkata", "DD/MM/YYYY")).toBe("03/12/2026");
+    expect(formatDate(instant, "UTC", "DD/MM/YYYY")).toBe("02/12/2026");
+  });
+  it("formats time as 12-hour or 24-hour", () => {
+    const instant = "2026-12-03T10:15:00.000Z"; // 15:45 in Kolkata
+    expect(formatTime(instant, APP_TIMEZONE, "12h")).toBe("3:45 pm");
+    expect(formatTime(instant, APP_TIMEZONE, "24h")).toBe("15:45");
   });
 });

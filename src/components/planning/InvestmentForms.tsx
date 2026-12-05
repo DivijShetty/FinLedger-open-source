@@ -22,9 +22,9 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useRequestId } from "@/hooks/use-request-id";
-import { todayISO, zonedToISO } from "@/lib/dates";
+import { formatDate, todayISO, zonedToISO } from "@/lib/dates";
 import { EntryValidationError, errorMessage } from "@/lib/ledger";
-import { formatPaise, parseRupeesToPaise } from "@/lib/money";
+import { activeCurrency, formatPaise, parseRupeesToPaise } from "@/lib/money";
 import { INVESTMENT_KIND_OPTIONS, type Holding, type InvestmentKind } from "@/lib/investments";
 import {
   balancesQuery,
@@ -66,7 +66,7 @@ function optionalPaise(value: string, what: string): number | null {
   const trimmed = value.trim();
   if (trimmed === "") return null;
   const paise = parseRupeesToPaise(trimmed);
-  if (paise === null) throw new EntryValidationError(`Enter ${what} as rupees, e.g. 2500.50`);
+  if (paise === null) throw new EntryValidationError(`Enter ${what} as a number, e.g. 2500.50`);
   return paise;
 }
 
@@ -152,7 +152,7 @@ export function AddHoldingDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto">
+      <DialogContent className="max-h-[92dvh] gap-3 overflow-y-auto p-5 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Add holding</DialogTitle>
           <DialogDescription>
@@ -161,13 +161,13 @@ export function AddHoldingDialog({
           </DialogDescription>
         </DialogHeader>
         <form
-          className="space-y-4"
+          className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (!save.isPending) save.mutate();
           }}
         >
-          <fieldset disabled={save.isPending} className="space-y-4 disabled:opacity-70">
+          <fieldset disabled={save.isPending} className="space-y-3 disabled:opacity-70">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor="inv-name">Name</Label>
@@ -263,7 +263,7 @@ export function AddHoldingDialog({
             )}
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <Label htmlFor="inv-value">Current value (₹, optional)</Label>
+                <Label htmlFor="inv-value">Current value ({activeCurrency()}, optional)</Label>
                 <Input
                   id="inv-value"
                   inputMode="decimal"
@@ -391,7 +391,7 @@ export function OperationDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
-      <DialogContent>
+      <DialogContent className="gap-3 p-5 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>
             {withdrawal ? "Redeem from" : "Contribute to"} {holding.name}
@@ -403,16 +403,18 @@ export function OperationDialog({
           </DialogDescription>
         </DialogHeader>
         <form
-          className="space-y-4"
+          className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (!save.isPending) save.mutate();
           }}
         >
-          <fieldset disabled={save.isPending} className="space-y-4 disabled:opacity-70">
+          <fieldset disabled={save.isPending} className="space-y-3 disabled:opacity-70">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <Label htmlFor="op-amount">{withdrawal ? "Proceeds (₹)" : "Amount (₹)"}</Label>
+                <Label htmlFor="op-amount">
+                  {withdrawal ? `Proceeds (${activeCurrency()})` : `Amount (${activeCurrency()})`}
+                </Label>
                 <Input
                   id="op-amount"
                   inputMode="decimal"
@@ -573,7 +575,7 @@ export function ValuationDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
-      <DialogContent>
+      <DialogContent className="gap-3 p-5 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Record value · {holding.name}</DialogTitle>
           <DialogDescription>
@@ -582,16 +584,16 @@ export function ValuationDialog({
           </DialogDescription>
         </DialogHeader>
         <form
-          className="space-y-4"
+          className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (!save.isPending) save.mutate();
           }}
         >
-          <fieldset disabled={save.isPending} className="space-y-4 disabled:opacity-70">
+          <fieldset disabled={save.isPending} className="space-y-3 disabled:opacity-70">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <Label htmlFor="val-value">Current value (₹)</Label>
+                <Label htmlFor="val-value">Current value ({activeCurrency()})</Label>
                 <Input
                   id="val-value"
                   inputMode="decimal"
@@ -678,23 +680,22 @@ export function UnitsDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
-      <DialogContent>
+      <DialogContent className="gap-3 p-5 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Add units</DialogTitle>
           <DialogDescription>
-            {formatPaise(operation.amount_paise)} contributed on{" "}
-            {new Date(operation.occurred_at).toLocaleDateString("en-IN")}. Units can be entered
-            once.
+            {formatPaise(operation.amount_paise)} contributed on {formatDate(operation.occurred_at)}
+            . Units can be entered once.
           </DialogDescription>
         </DialogHeader>
         <form
-          className="space-y-4"
+          className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (!save.isPending) save.mutate();
           }}
         >
-          <fieldset disabled={save.isPending} className="space-y-4 disabled:opacity-70">
+          <fieldset disabled={save.isPending} className="space-y-3 disabled:opacity-70">
             <div>
               <Label htmlFor="units-value">Units received</Label>
               <Input
@@ -790,7 +791,7 @@ export function SipDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
-      <DialogContent>
+      <DialogContent className="gap-3 p-5 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>SIP · {holding.name}</DialogTitle>
           <DialogDescription>
@@ -798,16 +799,16 @@ export function SipDialog({
           </DialogDescription>
         </DialogHeader>
         <form
-          className="space-y-4"
+          className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (!save.isPending) save.mutate();
           }}
         >
-          <fieldset disabled={save.isPending} className="space-y-4 disabled:opacity-70">
+          <fieldset disabled={save.isPending} className="space-y-3 disabled:opacity-70">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <Label htmlFor="sip-amount">Amount (₹)</Label>
+                <Label htmlFor="sip-amount">Amount ({activeCurrency()})</Label>
                 <Input
                   id="sip-amount"
                   inputMode="decimal"

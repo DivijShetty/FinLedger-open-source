@@ -31,6 +31,7 @@ import { buildXlsxBlob, type XlsxCell, type XlsxSheetSpec } from "@/lib/xlsxRepo
 import { balancesQuery, categoriesQuery, preferencesQuery, profileQuery } from "@/lib/queries";
 import { errorMessage } from "@/lib/ledger";
 import { todayISO } from "@/lib/dates";
+import { DEFAULT_CURRENCY, isCurrency } from "@/lib/money";
 
 const ALL = "__all__";
 
@@ -86,6 +87,7 @@ export function ExportPanel({ userId, tz }: { userId: string; tz: string }) {
   const { data: categories } = useSuspenseQuery(categoriesQuery(userId));
   const { data: prefs } = useSuspenseQuery(preferencesQuery(userId));
   const { data: profile } = useSuspenseQuery(profileQuery(userId));
+  const currency = isCurrency(prefs?.currency) ? prefs.currency : DEFAULT_CURRENCY;
 
   const [filters, setFilters] = useState<ExportFilters>(EMPTY_EXPORT_FILTERS);
   const [busy, setBusy] = useState<"csv" | "xlsx" | "json" | null>(null);
@@ -114,7 +116,7 @@ export function ExportPanel({ userId, tz }: { userId: string; tz: string }) {
     setBusy("csv");
     try {
       const { rows, accounts } = await gather();
-      const csv = buildTransactionsCsv(rows, accounts, tz);
+      const csv = buildTransactionsCsv(rows, accounts, tz, currency);
       downloadCsv(csv, exportFilename("transactions", suffix, "csv"));
       toast.success(`Exported ${rows.length} transaction${rows.length === 1 ? "" : "s"} to CSV`);
     } catch (e) {
@@ -147,7 +149,7 @@ export function ExportPanel({ userId, tz }: { userId: string; tz: string }) {
           ["Type filter", filters.type || "all types"],
           ["Voided transactions", filters.includeVoided ? "included" : "excluded"],
           ["Transactions in this workbook", rows.length],
-          ["Currency", "Indian rupee (INR); exact amounts are integer paise"],
+          ["Currency", `${currency}; exact amounts are integer paise (2 decimals)`],
           ["Timezone", tz],
           [
             "Note",
@@ -160,7 +162,7 @@ export function ExportPanel({ userId, tz }: { userId: string; tz: string }) {
         {
           name: "Transactions",
           headers: TXN_CSV_HEADERS,
-          rows: transactionCsvRows(rows, accounts, tz),
+          rows: transactionCsvRows(rows, accounts, tz, currency),
         },
       ];
       for (const [table, tableRows] of Object.entries(tables)) {
@@ -294,7 +296,7 @@ export function ExportPanel({ userId, tz }: { userId: string; tz: string }) {
         <ExportCard
           icon={<FileText className="size-5" />}
           title="Transactions (CSV)"
-          description="One row per transaction with exact rupee and paise amounts, accounts, category, narrations and refund links. Spreadsheet-safe."
+          description="One row per transaction with the exact amount, its currency and paise value, accounts, category, narrations and refund links. Spreadsheet-safe."
           action={
             <Button onClick={exportCsv} disabled={busy !== null || rangeInvalid}>
               {busy === "csv" ? (

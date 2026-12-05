@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { webcrypto } from "node:crypto";
+import { TXN_CSV_HEADERS } from "@/lib/exports";
 import {
   EMPTY_MAPPING,
   assignImportRequestIds,
@@ -71,6 +72,20 @@ describe("date and time parsing", () => {
 });
 
 describe("mapping", () => {
+  it("maps the current transaction export headers including the currency column", () => {
+    expect(guessMapping([...TXN_CSV_HEADERS])).toMatchObject({
+      date: 1,
+      time: 2,
+      type: 4,
+      amount: 6,
+      account: 9,
+      category: 11,
+      merchant: 12,
+      description: 13,
+      payment_method: 14,
+    });
+  });
+
   it("guesses the template headers and common aliases", () => {
     const guess = guessMapping([
       "Date",
@@ -161,7 +176,7 @@ describe("row parsing", () => {
       "invalid",
     ]);
     expect(rows[0]?.error).toContain("Date must be YYYY-MM-DD");
-    expect(rows[1]?.error).toContain("Amount must be a positive rupee value");
+    expect(rows[1]?.error).toContain("Amount must be a positive value");
     expect(rows[2]?.error).toContain("was not found");
     expect(rows[3]?.error).toContain("for income entries");
     expect(rows[4]?.error).toContain("income");
