@@ -1,0 +1,18 @@
+# Robots exclusion is not an authorization mechanism: the database enforces
+# access. This only keeps private application screens out of search indexes,
+# alongside the noindex meta on authenticated routes.
+User-agent: *
+Disallow: /dashboard
+Disallow: /accounts
+Disallow: /transactions
+Disallow: /categories
+Disallow: /settings
+Disallow: /onboarding
+Disallow: /restricted
+Disallow: /recurring
+Disallow: /approvals
+Disallow: /budgets
+Disallow: /loans
+Disallow: /investments
+Disallow: /goals
+Disallow: /reports

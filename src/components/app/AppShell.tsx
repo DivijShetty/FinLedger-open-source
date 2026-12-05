@@ -1,0 +1,234 @@
+import { Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronRight, Landmark, MoreHorizontal, Plus } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { TransactionSheet } from "@/components/ledger/TransactionSheet";
+import { LedgerSheetContext } from "@/components/ledger/LedgerSheetContext";
+import { supabase } from "@/lib/supabase";
+import { errorMessage } from "@/lib/ledger";
+import { isMissingRecurrenceBackend } from "@/lib/recurrence";
+import { LEDGER_KEYS, type TxnRow } from "@/lib/queries";
+import { preferencesQuery } from "@/lib/queries";
+import { MOBILE_PRIMARY, NAV_ITEMS } from "./nav";
+import { cn } from "@/lib/utils";
+
+function useThemeSync(userId: string) {
+  const { data } = useQuery(preferencesQuery(userId));
+  const theme = data?.theme ?? "system";
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () =>
+      document.documentElement.classList.toggle(
+        "dark",
+        theme === "dark" || (theme === "system" && mq.matches),
+      );
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, [theme]);
+}
+
+function QuickAdd({ className, onClick }: { className?: string; onClick: () => void }) {
+  return (
+    <Button
+      size="icon"
+      className={cn("size-14 rounded-full shadow-lg", className)}
+      onClick={onClick}
+      aria-label="Add transaction"
+    >
+      <Plus className="size-6" />
+    </Button>
+  );
+}
+
+function useRecurrenceCatchUp() {
+  const qc = useQueryClient();
+  const ran = useRef(false);
+  useEffect(() => {
+    if (ran.current) return;
+    ran.current = true;
+    const sync = () =>
+      supabase.rpc("recurrence_sync").then(({ error }) => {
+        if (!error) {
+          LEDGER_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+          return;
+        }
+        // A database without the F04 migration simply has no recurring data yet.
+        if (isMissingRecurrenceBackend(error)) return;
+        toast.error("Couldn't update recurring transactions", {
+          description: errorMessage(error),
+          action: { label: "Retry", onClick: () => void sync() },
+        });
+      });
+    void sync();
+  }, [qc]);
+}
+
+export function AppShell({ userId }: { userId: string }) {
+  useThemeSync(userId);
+  useRecurrenceCatchUp();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [editing, setEditing] = useState<TxnRow | null>(null);
+  const [refunding, setRefunding] = useState<TxnRow | null>(null);
+  const api = useMemo(
+    () => ({
+      openQuickAdd: () => {
+        setEditing(null);
+        setRefunding(null);
+        setSheetOpen(true);
+      },
+      openEdit: (t: TxnRow) => {
+        setEditing(t);
+        setRefunding(null);
+        setSheetOpen(true);
+      },
+      openRefund: (t: TxnRow) => {
+        setEditing(null);
+        setRefunding(t);
+        setSheetOpen(true);
+      },
+    }),
+    [],
+  );
+  const primary = NAV_ITEMS.filter((i) => MOBILE_PRIMARY.includes(i.to));
+  const rest = NAV_ITEMS.filter((i) => !MOBILE_PRIMARY.includes(i.to));
+  const { pathname } = useRouterState({ select: (s) => s.location });
+  const showFab = !pathname.startsWith("/settings");
+
+  return (
+    <LedgerSheetContext.Provider value={api}>
+      <div className="min-h-screen bg-background">
+        <aside
+          className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r bg-sidebar md:flex"
+          aria-label="Main navigation"
+        >
+          <div className="flex h-14 items-center gap-2 px-5">
+            <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <Landmark className="size-4" />
+            </div>
+            <span className="font-semibold">FinLedger</span>
+          </div>
+          <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
+            {NAV_ITEMS.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                activeProps={{
+                  className: "bg-sidebar-accent font-medium text-sidebar-accent-foreground",
+                }}
+              >
+                <item.icon className="size-4 shrink-0" />
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+        </aside>
+
+        <div className="md:pl-60">
+          <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur md:hidden">
+            <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <Landmark className="size-4" />
+            </div>
+            <span className="font-semibold">FinLedger</span>
+          </header>
+          <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 md:px-8 md:pb-24">
+            <Outlet />
+          </main>
+        </div>
+
+        {showFab && (
+          <QuickAdd
+            className="fixed bottom-8 right-8 z-30 hidden md:inline-flex"
+            onClick={api.openQuickAdd}
+          />
+        )}
+        <TransactionSheet
+          userId={userId}
+          open={sheetOpen}
+          onOpenChange={(o) => {
+            setSheetOpen(o);
+            if (!o) {
+              setEditing(null);
+              setRefunding(null);
+            }
+          }}
+          edit={editing}
+          refundSource={refunding}
+        />
+
+        <nav
+          className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+          aria-label="Mobile navigation"
+        >
+          {primary.slice(0, 2).map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs text-muted-foreground"
+              activeProps={{ className: "text-primary font-medium" }}
+            >
+              <item.icon className="size-5" />
+              {item.label}
+            </Link>
+          ))}
+          <button
+            type="button"
+            onClick={api.openQuickAdd}
+            className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs text-muted-foreground"
+            aria-label="Add transaction"
+          >
+            <Plus className="size-5" />
+            Add
+          </button>
+          {primary.slice(2).map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs text-muted-foreground"
+              activeProps={{ className: "text-primary font-medium" }}
+            >
+              <item.icon className="size-5" />
+              {item.label}
+            </Link>
+          ))}
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs text-muted-foreground"
+          >
+            <MoreHorizontal className="size-5" />
+            More
+          </button>
+        </nav>
+
+        <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+          <SheetContent side="bottom" className="rounded-t-xl">
+            <SheetHeader>
+              <SheetTitle>More</SheetTitle>
+            </SheetHeader>
+            <div className="space-y-1 p-2">
+              {rest.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setMoreOpen(false)}
+                  className="flex min-h-12 items-center gap-3 rounded-md px-3 text-sm hover:bg-muted"
+                  activeProps={{ className: "text-primary font-medium" }}
+                >
+                  <item.icon className="size-5" />
+                  {item.label}
+                  <ChevronRight className="ml-auto size-4 text-muted-foreground" />
+                </Link>
+              ))}
+            </div>
+          </SheetContent>
+        </Sheet>
+      </div>
+    </LedgerSheetContext.Provider>
+  );
+}
