@@ -38,7 +38,7 @@ src/components/app|ui|ledger  shell, primitives, ledger sheets
 src/lib/                    money, dates (DD/MM/YYYY, Asia/Kolkata), queries,
                             portable Supabase client (supabase.ts)
 src/integrations/supabase/  generated clients + types (Lovable-owned, do not edit)
-supabase/migrations/        21 append-only SQL migrations
+supabase/migrations/        22 append-only SQL migrations
 supabase/tests/             bare-Postgres, local-stack and rollback-only suites
 docs/                       architecture, privacy, self-hosting, public release
 AGENTS.md                   architecture rules + database operations policy

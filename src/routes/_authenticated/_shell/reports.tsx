@@ -1,17 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { PageHeader } from "@/components/app/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,17 +48,27 @@ import { owedFromBalance, verifiedDifferencePaise, loanKindLabel } from "@/lib/l
 import { deriveGoal, derivePortfolio, trackedNetWorth } from "@/lib/investments";
 import { APP_TIMEZONE, formatDate, formatMonth, todayISO } from "@/lib/dates";
 import { occurrenceTitle } from "@/lib/recurrence";
-import { cn } from "@/lib/utils";
+import { cn, sortAccountsWithDefault, sortWithOtherLast } from "@/lib/utils";
+
+const FlowCharts = lazy(() =>
+  import("@/components/reports/ReportsCharts").then((m) => ({ default: m.FlowCharts })),
+);
+const SpendingDonut = lazy(() =>
+  import("@/components/reports/ReportsCharts").then((m) => ({ default: m.SpendingDonut })),
+);
+const BudgetActualChart = lazy(() =>
+  import("@/components/reports/ReportsCharts").then((m) => ({ default: m.BudgetActualChart })),
+);
 
 export const Route = createFileRoute("/_authenticated/_shell/reports")({
   head: () => ({
     meta: [
-      { title: "Reports · FinLedger" },
+      { title: "Analytics · FinLedger" },
       {
         name: "description",
         content: "Recorded income, spending, budgets, loans, investments and goals for any period.",
       },
-      { property: "og:title", content: "Reports · FinLedger" },
+      { property: "og:title", content: "Analytics · FinLedger" },
       {
         property: "og:description",
         content: "Recorded income, spending, budgets, loans, investments and goals for any period.",
@@ -79,15 +79,10 @@ export const Route = createFileRoute("/_authenticated/_shell/reports")({
   }),
   loader: async ({ context }) => {
     const id = context.user.id;
-    const prefs = await context.queryClient.ensureQueryData(preferencesQuery(id));
-    const tz = prefs?.timezone ?? APP_TIMEZONE;
-    const range = reportRange("this-month", "", "", new Date(), tz);
-    const firstMonth = range.months[0] ?? "";
-    await Promise.all([
+    const prefsPromise = context.queryClient.ensureQueryData(preferencesQuery(id));
+    const timezoneIndependent = [
       context.queryClient.ensureQueryData(balancesQuery(id)),
       context.queryClient.ensureQueryData(categoriesQuery(id)),
-      context.queryClient.ensureQueryData(reportTransactionsQuery(id, range, tz)),
-      context.queryClient.ensureQueryData(budgetsRangeQuery(id, firstMonth, firstMonth)),
       context.queryClient.ensureQueryData(loansQuery(id)),
       context.queryClient.ensureQueryData(loanRepaymentsQuery(id)),
       context.queryClient.ensureQueryData(investmentsQuery(id)),
@@ -96,6 +91,15 @@ export const Route = createFileRoute("/_authenticated/_shell/reports")({
       context.queryClient.ensureQueryData(savingsGoalsQuery(id)),
       context.queryClient.ensureQueryData(goalAllocationsQuery(id)),
       context.queryClient.ensureQueryData(upcomingQuery(id)),
+    ];
+    const prefs = await prefsPromise;
+    const tz = prefs?.timezone ?? APP_TIMEZONE;
+    const range = reportRange("this-month", "", "", new Date(), tz);
+    const firstMonth = range.months[0] ?? "";
+    await Promise.all([
+      ...timezoneIndependent,
+      context.queryClient.ensureQueryData(reportTransactionsQuery(id, range, tz)),
+      context.queryClient.ensureQueryData(budgetsRangeQuery(id, firstMonth, firstMonth)),
     ]);
   },
   component: ReportsPage,
@@ -103,11 +107,14 @@ export const Route = createFileRoute("/_authenticated/_shell/reports")({
 
 const ALL = "__all__";
 
-function inrTick(value: number): string {
-  if (Math.abs(value) >= 100000)
-    return `${(value / 100000).toFixed(Number.isInteger(value / 100000) ? 0 : 1)}L`;
-  if (Math.abs(value) >= 1000) return `${Math.round(value / 1000)}k`;
-  return String(value);
+function ChartFallback({ cards = 1 }: { cards?: 1 | 2 }) {
+  return (
+    <div className={cn("grid gap-4", cards === 2 && "lg:grid-cols-2")} aria-hidden>
+      {Array.from({ length: cards }, (_, i) => (
+        <div key={i} className="h-64 animate-pulse rounded-xl border bg-muted/30" />
+      ))}
+    </div>
+  );
 }
 
 function Stat({
@@ -165,6 +172,7 @@ function ReportsPage() {
   );
   const firstMonth = range.months[0] ?? "";
   const lastMonth = range.months[range.months.length - 1] ?? firstMonth;
+  const today = todayISO(new Date(), tz);
 
   const { data: balances } = useSuspenseQuery(balancesQuery(user.id));
   const { data: categories } = useSuspenseQuery(categoriesQuery(user.id));
@@ -195,8 +203,8 @@ function ReportsPage() {
   const flow = monthlyCashFlow(activityRows, range.months, tz, filter);
   const chartPoints = flow.slice(-24).map((p) => ({
     label: shortMonthLabel(p.key, tz),
-    income: p.income / 100,
-    spending: p.spending / 100,
+    income: p.income,
+    spending: p.spending,
   }));
 
   const filtered = categoryId
@@ -205,10 +213,14 @@ function ReportsPage() {
   const budgetMonths = budgetReport(range.months, filtered, activityRows, tz, filter, categoryNames)
     .filter((m) => m.overall !== null || m.categories.length > 0)
     .slice(-12);
+  const budgetChartPoints = budgetMonths.flatMap((m) =>
+    m.overall
+      ? [{ label: shortMonthLabel(m.monthISO, tz), limit: m.overall.limit, spent: m.overall.spent }]
+      : [],
+  );
 
   const repay = repaymentBreakdown(repayments, range.start, range.end);
   const flows = investmentFlows(invOps, range.start, range.end);
-  const today = todayISO(new Date(), tz);
   const portfolio = derivePortfolio(holdings, invOps, invValues, balances, today);
   const tracked = trackedNetWorth(balances, holdings, portfolio);
   const openLoans = loans.filter((l) => l.status !== "closed");
@@ -249,7 +261,7 @@ function ReportsPage() {
   return (
     <>
       <PageHeader
-        title="Reports"
+        title="Analytics"
         description="Recorded activity, plans and tracked value for any period, derived from the same ledger."
         actions={
           <Button asChild variant="outline">
@@ -326,7 +338,11 @@ function ReportsPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={ALL}>All accounts</SelectItem>
-                {balances.map((b) => (
+                {sortAccountsWithDefault(
+                  balances,
+                  prefs?.default_account_id,
+                  (b) => b.account_id,
+                ).map((b) => (
                   <SelectItem key={b.account_id} value={b.account_id}>
                     {b.name}
                     {b.archived_at ? " (archived)" : ""}
@@ -347,7 +363,7 @@ function ReportsPage() {
               <SelectContent>
                 <SelectItem value={ALL}>All categories</SelectItem>
                 <SelectItem value={UNCATEGORISED}>Uncategorised</SelectItem>
-                {categories.map((c) => (
+                {sortWithOtherLast(categories).map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     {c.name}
                   </SelectItem>
@@ -412,62 +428,41 @@ function ReportsPage() {
         </div>
       </section>
 
-      <section className="mt-8 grid gap-4 lg:grid-cols-2" aria-label="Cash flow and categories">
-        <div className="rounded-xl border bg-card p-4">
-          <SectionTitle aside="Recorded per month">Cash flow by month</SectionTitle>
-          {chartPoints.length === 0 ? (
-            <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-              No recorded activity in this period.
-            </p>
-          ) : (
-            <div className="h-60">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={chartPoints}
-                  margin={{ top: 4, right: 4, bottom: 0, left: 0 }}
-                  barGap={2}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                  <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} />
-                  <YAxis
-                    tickFormatter={inrTick}
-                    tickLine={false}
-                    axisLine={false}
-                    width={44}
-                    fontSize={12}
-                  />
-                  <Tooltip
-                    formatter={(value) => formatPaise(Math.round(Number(value) * 100))}
-                    labelFormatter={(label) => String(label)}
-                  />
-                  <Legend height={28} />
-                  <Bar
-                    dataKey="income"
-                    name="Income"
-                    fill="var(--positive)"
-                    radius={[4, 4, 0, 0]}
-                  />
-                  <Bar
-                    dataKey="spending"
-                    name="Expenses"
-                    fill="var(--negative)"
-                    radius={[4, 4, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-          {flow.length > 24 && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Showing the most recent 24 of {flow.length} months. Totals above cover the full range.
-            </p>
-          )}
-        </div>
+      <section className="mt-8" aria-label="Cash flow and savings">
+        <SectionTitle aside={`Income, spending and savings in ${range.label}`}>
+          Cash flow and savings
+        </SectionTitle>
+        <Suspense fallback={<ChartFallback cards={2} />}>
+          <FlowCharts
+            points={chartPoints}
+            truncated={flow.length > 24 ? { shown: 24, total: flow.length } : null}
+          />
+        </Suspense>
+      </section>
 
+      <section
+        className="mt-8 grid gap-4 lg:grid-cols-[minmax(0,460px)_1fr]"
+        aria-label="Spending by category"
+      >
         <div className="rounded-xl border bg-card p-4">
           <SectionTitle aside={`${categoryList.length} with spending`}>
             Spending by category
           </SectionTitle>
+          {categoryList.length === 0 ? (
+            <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+              No spending recorded in this period.
+            </p>
+          ) : (
+            <Suspense fallback={<ChartFallback />}>
+              <SpendingDonut
+                categories={categoryList.map((c) => ({ name: c.name, amount: c.amount }))}
+              />
+            </Suspense>
+          )}
+        </div>
+
+        <div className="rounded-xl border bg-card p-4">
+          <SectionTitle aside="Top 12 by net spending">Category breakdown</SectionTitle>
           {categoryList.length === 0 ? (
             <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
               No spending recorded in this period.
@@ -496,8 +491,8 @@ function ReportsPage() {
             </ul>
           )}
           <p className="mt-3 text-xs text-muted-foreground">
-            Refunds reduce the category they belong to. Transfers and investment capital are not
-            spending.
+            Transfers and investment capital are not spending. Refunds are deducted from the
+            category they belong to.
           </p>
         </div>
       </section>
@@ -597,6 +592,9 @@ function ReportsPage() {
           </p>
         ) : (
           <div className="space-y-3">
+            <Suspense fallback={<ChartFallback />}>
+              <BudgetActualChart months={budgetChartPoints} />
+            </Suspense>
             {budgetMonths.map((m) => (
               <div key={m.monthISO} className="rounded-xl border bg-card p-4">
                 <div className="flex items-baseline justify-between gap-2">

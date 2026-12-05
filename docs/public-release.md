@@ -12,7 +12,7 @@ rewriting, force-pushing or filtering the private history.
 
 - `src/` application code, including the portable client in
   `src/lib/supabase.ts` and its unit tests (`src/test/`).
-- `supabase/migrations/` (all 21 files, append-only). They contain schema,
+- `supabase/migrations/` (all 22 files, append-only). They contain schema,
   RLS, authorization and privilege-hardening logic only; no data.
 - `supabase/tests/` Python and SQL suites. All fixtures are synthetic
   (`@example.test` addresses, generated UUIDs, placeholder amounts).

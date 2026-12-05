@@ -23,7 +23,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { balancesQuery, categoriesQuery, LEDGER_KEYS } from "@/lib/queries";
+import { balancesQuery, categoriesQuery, LEDGER_KEYS, preferencesQuery } from "@/lib/queries";
 import { IMPORT_TEMPLATE_CSV, downloadCsv, parseCsvText } from "@/lib/exports";
 import {
   EMPTY_MAPPING,
@@ -46,7 +46,7 @@ import { supabase } from "@/lib/supabase";
 import { errorMessage } from "@/lib/ledger";
 import { formatPaise } from "@/lib/money";
 import { COMMON_TIMEZONES, formatDate } from "@/lib/dates";
-import { cn } from "@/lib/utils";
+import { cn, sortAccountsWithDefault, sortWithOtherLast } from "@/lib/utils";
 
 const MAX_ROWS = 5000;
 
@@ -78,6 +78,7 @@ export function ImportPanel({ userId, tz }: { userId: string; tz: string }) {
   const qc = useQueryClient();
   const { data: balances } = useSuspenseQuery(balancesQuery(userId));
   const { data: categoryRows } = useSuspenseQuery(categoriesQuery(userId));
+  const { data: prefs } = useSuspenseQuery(preferencesQuery(userId));
 
   const accounts: ImportAccount[] = balances.map((b) => ({
     id: b.account_id,
@@ -90,9 +91,17 @@ export function ImportPanel({ userId, tz }: { userId: string; tz: string }) {
     kind: c.kind,
     archived_at: c.archived_at,
   }));
-  const activeAccounts = accounts.filter((a) => !a.archived_at);
-  const expenseCategories = importCategories.filter((c) => !c.archived_at && c.kind === "expense");
-  const incomeCategories = importCategories.filter((c) => !c.archived_at && c.kind === "income");
+  const activeAccounts = sortAccountsWithDefault(
+    accounts.filter((a) => !a.archived_at),
+    prefs?.default_account_id,
+    (a) => a.id,
+  );
+  const expenseCategories = sortWithOtherLast(
+    importCategories.filter((c) => !c.archived_at && c.kind === "expense"),
+  );
+  const incomeCategories = sortWithOtherLast(
+    importCategories.filter((c) => !c.archived_at && c.kind === "income"),
+  );
   const zones = COMMON_TIMEZONES.includes(tz) ? COMMON_TIMEZONES : [tz, ...COMMON_TIMEZONES];
 
   const [fileName, setFileName] = useState("");

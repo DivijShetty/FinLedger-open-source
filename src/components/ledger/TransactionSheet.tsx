@@ -45,7 +45,7 @@ import {
   refundsOfQuery,
   type TxnRow,
 } from "@/lib/queries";
-import { cn } from "@/lib/utils";
+import { cn, sortAccountsWithDefault, sortWithOtherLast } from "@/lib/utils";
 import { CategoryPicker } from "@/components/ledger/CategoryPicker";
 
 const TYPES: { value: EntryType; label: string }[] = [
@@ -110,9 +110,9 @@ export function TransactionSheet({
     <Sheet open={open} onOpenChange={closeSafely}>
       <SheetContent
         side="bottom"
-        className="mx-auto max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-xl p-0 sm:bottom-4 sm:rounded-xl"
+        className="mx-auto flex max-h-[92dvh] w-full max-w-lg flex-col overflow-y-auto rounded-t-xl p-0 sm:bottom-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:h-[36rem] sm:max-h-[calc(100dvh-3rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:data-[state=closed]:animate-none sm:data-[state=open]:animate-none"
       >
-        <SheetHeader className="px-4 pb-0 pt-4">
+        <SheetHeader className="shrink-0 px-4 pb-0 pt-4">
           <SheetTitle>
             {edit ? "Edit transaction" : refundSource ? "Record refund" : "Add transaction"}
           </SheetTitle>
@@ -241,6 +241,11 @@ function TransactionForm({
   // Ordinary entries only go to active accounts; an edit or refund may keep its original (possibly archived) accounts.
   const keep = new Set([...editEntries, ...sourceEntries].map((e) => e.account_id));
   const usable = accounts.filter((a) => !a.archived_at || keep.has(a.account_id));
+  const accountOptions = sortAccountsWithDefault(
+    usable,
+    prefs?.default_account_id,
+    (a) => a.account_id,
+  );
 
   useEffect(() => {
     if (accountId || usable.length === 0) return;
@@ -255,11 +260,8 @@ function TransactionForm({
     const list = categories.filter(
       (c) => c.kind === kind && (!c.archived_at || c.id === categoryId),
     );
-    const rank = new Map(recent.map((id, i) => [id, i]));
-    return [...list].sort(
-      (a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999) || a.name.localeCompare(b.name),
-    );
-  }, [categories, kind, recent, categoryId]);
+    return sortWithOtherLast(list);
+  }, [categories, kind, categoryId]);
   useEffect(() => {
     if (!preset?.categoryHint || categoryId || edit || refundSource) return;
     const hint = preset.categoryHint.toLowerCase();
@@ -442,7 +444,7 @@ function TransactionForm({
 
   return (
     <form
-      className="space-y-3 px-4 pb-4 pt-1"
+      className="flex flex-1 flex-col"
       onSubmit={(e) => {
         e.preventDefault();
         if (!save.isPending) save.mutate(false);
@@ -450,300 +452,307 @@ function TransactionForm({
     >
       <fieldset
         disabled={save.isPending || uncertain}
-        className="min-w-0 space-y-3 disabled:opacity-70"
+        className="flex flex-1 flex-col disabled:opacity-70"
       >
         {!edit && type !== "refund" && (
-          <div
-            role="tablist"
-            aria-label="Transaction type"
-            className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1"
-          >
-            {TYPES.map((t) => (
-              <button
-                key={t.value}
-                type="button"
-                role="tab"
-                aria-selected={type === t.value}
-                onClick={() => {
-                  setType(t.value);
-                  setCategoryId("");
-                  setRefundOf("");
-                  setFormError(null);
-                }}
-                className={cn(
-                  "min-h-8 rounded-md text-sm font-medium text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring",
-                  type === t.value && "bg-background text-foreground shadow-xs",
-                )}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div className="grid grid-cols-[minmax(0,1fr)_8.5rem] items-end gap-3">
-          <div>
-            <Label htmlFor="txn-amount">Amount ({activeCurrency()})</Label>
-            <Input
-              id="txn-amount"
-              ref={amountRef}
-              autoFocus
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0.00"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="mt-1 h-11 text-xl font-semibold tabular-nums"
-            />
-          </div>
-          <div>
-            <Label htmlFor="txn-date">Date</Label>
-            <Input
-              id="txn-date"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="mt-1"
-            />
-          </div>
-        </div>
-
-        {type === "refund" && !edit && (
-          <div className="flex items-start justify-between gap-3 rounded-lg bg-muted px-3 py-2">
-            <div className="min-w-0">
-              <p className="text-sm font-medium">Refund for</p>
-              <p className="truncate text-sm text-muted-foreground">
-                {refundSource
-                  ? `${formatDate(refundSource.occurred_at, tz)} · ${refundSource.merchant || refundSource.categories?.name || "Expense"}${sourceRefundsLoaded ? ` · ${formatPaise(sourceRemaining)} left` : ""}`
-                  : "Original expense"}
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setType("expense");
-                setRefundOf("");
-              }}
+          <div className="shrink-0 px-4 pb-3 pt-2">
+            <div
+              role="tablist"
+              aria-label="Transaction type"
+              className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1"
             >
-              Cancel
-            </Button>
+              {TYPES.map((t) => (
+                <button
+                  key={t.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={type === t.value}
+                  onClick={() => {
+                    setType(t.value);
+                    setCategoryId("");
+                    setRefundOf("");
+                    setFormError(null);
+                  }}
+                  className={cn(
+                    "h-8 min-w-0 rounded-md text-sm font-medium text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring",
+                    type === t.value && "bg-background text-foreground shadow-xs",
+                  )}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <Label>
-              {type === "transfer" ? "From" : type === "expense" ? "Paid from" : "Received into"}
-            </Label>
-            <Select value={accountId} onValueChange={setAccountId}>
-              <SelectTrigger className="mt-1 w-full" aria-label="Account">
-                <SelectValue placeholder="Account" />
-              </SelectTrigger>
-              <SelectContent>
-                {usable.map((a) => (
-                  <SelectItem key={a.account_id} value={a.account_id}>
-                    {accountLabel(a)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          {type === "transfer" ? (
+        <div className="space-y-3 px-4 pb-4 pt-1">
+          <div className="grid grid-cols-[minmax(0,1fr)_8.5rem] items-end gap-3">
             <div>
-              <Label>To</Label>
-              <Select value={toAccountId} onValueChange={setToAccountId}>
-                <SelectTrigger className="mt-1 w-full" aria-label="To account">
+              <Label htmlFor="txn-amount">Amount ({activeCurrency()})</Label>
+              <Input
+                id="txn-amount"
+                ref={amountRef}
+                autoFocus
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0.00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="mt-1 h-11 text-xl font-semibold tabular-nums"
+              />
+            </div>
+            <div>
+              <Label htmlFor="txn-date">Date</Label>
+              <Input
+                id="txn-date"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="mt-1"
+              />
+            </div>
+          </div>
+
+          {type === "refund" && !edit && (
+            <div className="flex items-start justify-between gap-3 rounded-lg bg-muted px-3 py-2">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">Refund for</p>
+                <p className="truncate text-sm text-muted-foreground">
+                  {refundSource
+                    ? `${formatDate(refundSource.occurred_at, tz)} · ${refundSource.merchant || refundSource.categories?.name || "Expense"}${sourceRefundsLoaded ? ` · ${formatPaise(sourceRemaining)} left` : ""}`
+                    : "Original expense"}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setType("expense");
+                  setRefundOf("");
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label>
+                {type === "transfer" ? "From" : type === "expense" ? "Paid from" : "Received into"}
+              </Label>
+              <Select value={accountId} onValueChange={setAccountId}>
+                <SelectTrigger className="mt-1 w-full" aria-label="Account">
                   <SelectValue placeholder="Account" />
                 </SelectTrigger>
                 <SelectContent>
-                  {usable
-                    .filter((a) => a.account_id !== accountId)
-                    .map((a) => (
-                      <SelectItem key={a.account_id} value={a.account_id}>
-                        {accountLabel(a)}
-                      </SelectItem>
-                    ))}
+                  {accountOptions.map((a) => (
+                    <SelectItem key={a.account_id} value={a.account_id}>
+                      {accountLabel(a)}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
-          ) : (
-            <div>
-              <Label>Category</Label>
-              <CategoryPicker
-                userId={userId}
-                kind={kind}
-                options={catOptions}
-                recent={recent}
-                value={categoryId}
-                onChange={setCategoryId}
-              />
-            </div>
-          )}
-        </div>
-
-        <div>
-          <Label htmlFor="txn-desc">Note (optional)</Label>
-          <Input
-            id="txn-desc"
-            value={description}
-            maxLength={500}
-            placeholder="What was this for?"
-            onChange={(e) => setDescription(e.target.value)}
-            className="mt-1"
-          />
-        </div>
-
-        {futureEntry && (
-          <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-            Future-dated. It is recorded now, but won&apos;t affect balances, recent activity or
-            summaries until {formatDate(occurredPreview, tz)}.
-          </p>
-        )}
-
-        {!edit && (type === "expense" || type === "income") && (
-          <div className="rounded-lg border">
-            <div className="flex items-center justify-between gap-3 px-3 py-1.5">
-              <div className="min-w-0">
-                <Label htmlFor="txn-repeat">Repeating payment</Label>
-                <p className="text-xs text-muted-foreground">
-                  Salary, subscriptions and regular bills.
-                </p>
+            {type === "transfer" ? (
+              <div>
+                <Label>To</Label>
+                <Select value={toAccountId} onValueChange={setToAccountId}>
+                  <SelectTrigger className="mt-1 w-full" aria-label="To account">
+                    <SelectValue placeholder="Account" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {accountOptions
+                      .filter((a) => a.account_id !== accountId)
+                      .map((a) => (
+                        <SelectItem key={a.account_id} value={a.account_id}>
+                          {accountLabel(a)}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
               </div>
-              <Switch id="txn-repeat" checked={repeat} onCheckedChange={setRepeat} />
-            </div>
-            {repeat && (
-              <div className="space-y-2 border-t px-3 py-2">
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <Label htmlFor="txn-freq">Frequency</Label>
-                    <Select value={frequency} onValueChange={(v) => setFrequency(v as Frequency)}>
-                      <SelectTrigger id="txn-freq" className="mt-1 w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {FREQUENCY_OPTIONS.map((f) => (
-                          <SelectItem key={f.value} value={f.value}>
-                            {f.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label htmlFor="txn-interval">Every</Label>
-                    <Input
-                      id="txn-interval"
-                      type="number"
-                      min={1}
-                      max={24}
-                      value={intervalCount}
-                      onChange={(e) =>
-                        setIntervalCount(Math.min(24, Math.max(1, Number(e.target.value) || 1)))
-                      }
-                      className="mt-1"
-                    />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 items-end gap-2">
-                  <div>
-                    <Label htmlFor="txn-end">Ends (optional)</Label>
-                    <Input
-                      id="txn-end"
-                      type="date"
-                      min={date}
-                      value={endDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      className="mt-1"
-                    />
-                  </div>
-                  <div className="flex h-9 items-center justify-between gap-2">
-                    <Label htmlFor="txn-auto" className="text-sm">
-                      Record automatically
-                    </Label>
-                    <Switch id="txn-auto" checked={autoPost} onCheckedChange={setAutoPost} />
-                  </div>
-                </div>
+            ) : (
+              <div>
+                <Label>Category</Label>
+                <CategoryPicker
+                  userId={userId}
+                  kind={kind}
+                  options={catOptions}
+                  recent={recent}
+                  value={categoryId}
+                  onChange={setCategoryId}
+                />
               </div>
             )}
           </div>
-        )}
 
-        <button
-          type="button"
-          onClick={() => setShowMore((s) => !s)}
-          aria-expanded={showMore}
-          className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ChevronDown className={cn("size-4 transition-transform", showMore && "rotate-180")} />{" "}
-          More details (optional)
-        </button>
-        {showMore && (
-          <div className="space-y-3">
-            <div>
-              <Label htmlFor="txn-time">Time</Label>
-              {exactTime ? (
-                <div className="mt-1 flex gap-2">
-                  <Input
-                    id="txn-time"
-                    type="time"
-                    value={time}
-                    onChange={(e) => setTime(e.target.value)}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setExactTime(false)}
-                  >
-                    Use date only
-                  </Button>
+          <div>
+            <Label htmlFor="txn-desc">Note (optional)</Label>
+            <Input
+              id="txn-desc"
+              value={description}
+              maxLength={500}
+              placeholder="What was this for?"
+              onChange={(e) => setDescription(e.target.value)}
+              className="mt-1"
+            />
+          </div>
+
+          {futureEntry && (
+            <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+              Future-dated. It is recorded now, but won&apos;t affect balances, recent activity or
+              summaries until {formatDate(occurredPreview, tz)}.
+            </p>
+          )}
+
+          {!edit && (type === "expense" || type === "income") && (
+            <div className="rounded-lg border">
+              <div className="flex items-center justify-between gap-3 px-3 py-1.5">
+                <div className="min-w-0">
+                  <Label htmlFor="txn-repeat">Repeating payment</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Salary, subscriptions and regular bills.
+                  </p>
                 </div>
-              ) : (
-                <div className="mt-1">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setExactTime(true)}
-                  >
-                    Add exact time
-                  </Button>
+                <Switch id="txn-repeat" checked={repeat} onCheckedChange={setRepeat} />
+              </div>
+              {repeat && (
+                <div className="space-y-2 border-t px-3 py-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <Label htmlFor="txn-freq">Frequency</Label>
+                      <Select value={frequency} onValueChange={(v) => setFrequency(v as Frequency)}>
+                        <SelectTrigger id="txn-freq" className="mt-1 w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {FREQUENCY_OPTIONS.map((f) => (
+                            <SelectItem key={f.value} value={f.value}>
+                              {f.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label htmlFor="txn-interval">Every</Label>
+                      <Input
+                        id="txn-interval"
+                        type="number"
+                        min={1}
+                        max={24}
+                        value={intervalCount}
+                        onChange={(e) =>
+                          setIntervalCount(Math.min(24, Math.max(1, Number(e.target.value) || 1)))
+                        }
+                        className="mt-1"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 items-end gap-2">
+                    <div>
+                      <Label htmlFor="txn-end">Ends (optional)</Label>
+                      <Input
+                        id="txn-end"
+                        type="date"
+                        min={date}
+                        value={endDate}
+                        onChange={(e) => setEndDate(e.target.value)}
+                        className="mt-1"
+                      />
+                    </div>
+                    <div className="flex h-9 items-center justify-between gap-2">
+                      <Label htmlFor="txn-auto" className="text-sm">
+                        Record automatically
+                      </Label>
+                      <Switch id="txn-auto" checked={autoPost} onCheckedChange={setAutoPost} />
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
-            <div>
-              <Label htmlFor="txn-merchant">Merchant / payee</Label>
-              <Input
-                id="txn-merchant"
-                value={merchant}
-                maxLength={120}
-                onChange={(e) => setMerchant(e.target.value)}
-                className="mt-1"
-              />
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowMore((s) => !s)}
+            aria-expanded={showMore}
+            className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ChevronDown className={cn("size-4 transition-transform", showMore && "rotate-180")} />{" "}
+            More details (optional)
+          </button>
+          {showMore && (
+            <div className="space-y-3">
+              <div>
+                <Label htmlFor="txn-time">Time</Label>
+                {exactTime ? (
+                  <div className="mt-1 flex gap-2">
+                    <Input
+                      id="txn-time"
+                      type="time"
+                      value={time}
+                      onChange={(e) => setTime(e.target.value)}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setExactTime(false)}
+                    >
+                      Use date only
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="mt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setExactTime(true)}
+                    >
+                      Add exact time
+                    </Button>
+                  </div>
+                )}
+              </div>
+              <div>
+                <Label htmlFor="txn-merchant">Merchant / payee</Label>
+                <Input
+                  id="txn-merchant"
+                  value={merchant}
+                  maxLength={120}
+                  onChange={(e) => setMerchant(e.target.value)}
+                  className="mt-1"
+                />
+              </div>
+              <div>
+                <Label htmlFor="txn-pm">Payment method</Label>
+                <Input
+                  id="txn-pm"
+                  value={paymentMethod}
+                  maxLength={40}
+                  placeholder="UPI, card, cash…"
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  className="mt-1"
+                />
+              </div>
             </div>
-            <div>
-              <Label htmlFor="txn-pm">Payment method</Label>
-              <Input
-                id="txn-pm"
-                value={paymentMethod}
-                maxLength={40}
-                placeholder="UPI, card, cash…"
-                onChange={(e) => setPaymentMethod(e.target.value)}
-                className="mt-1"
-              />
-            </div>
-          </div>
-        )}
+          )}
+        </div>
       </fieldset>
       {formError && (
-        <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+        <p
+          role="alert"
+          className="mx-4 mb-2 shrink-0 rounded-md bg-destructive/10 p-3 text-sm text-destructive"
+        >
           {formError}
         </p>
       )}
 
-      <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-col-reverse gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur sm:flex-row sm:justify-end">
+      <div className="sticky bottom-0 z-10 mt-auto flex flex-col-reverse gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur sm:flex-row sm:justify-end">
         {!edit && !refundSource && !preset?.repeatMonthly && (
           <Button
             type="button"

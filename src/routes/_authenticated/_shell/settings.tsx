@@ -52,6 +52,7 @@ import {
   setDisplayCurrency,
 } from "@/lib/money";
 import { balancesQuery, preferencesQuery, profileQuery } from "@/lib/queries";
+import { compareOptionNames, sortAccountsWithDefault } from "@/lib/utils";
 import {
   initInstallPrompt,
   installAvailable,
@@ -97,7 +98,7 @@ const TIMEZONE_OPTIONS = ALL_TIME_ZONES.map((zone) => ({ value: zone, label: zon
 const CURRENCY_OPTIONS = CURRENCIES.map((code) => ({
   value: code,
   label: `${code} · ${currencyName(code)}`,
-}));
+})).sort((a, b) => compareOptionNames(currencyName(a.value), currencyName(b.value)));
 
 type PickerOption = { value: string; label: string };
 
@@ -533,13 +534,15 @@ function SettingsPage() {
                   <SelectValue placeholder="None" />
                 </SelectTrigger>
                 <SelectContent>
-                  {accounts
-                    .filter((a) => !a.archived_at)
-                    .map((a) => (
-                      <SelectItem key={a.account_id} value={a.account_id}>
-                        {a.name}
-                      </SelectItem>
-                    ))}
+                  {sortAccountsWithDefault(
+                    accounts.filter((a) => !a.archived_at),
+                    prefs?.default_account_id,
+                    (a) => a.account_id,
+                  ).map((a) => (
+                    <SelectItem key={a.account_id} value={a.account_id}>
+                      {a.name}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>

@@ -31,10 +31,8 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/planning", label: "Planning", icon: PieChart },
   { to: "/loans", label: "Loans", icon: CreditCard },
   { to: "/investments", label: "Investments", icon: TrendingUp },
+  { to: "/reports", label: "Analytics", icon: BarChart3 },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
-
-/** Reports stays reachable without taking a primary navigation slot. */
-export const SECONDARY_ITEMS: NavItem[] = [{ to: "/reports", label: "Reports", icon: BarChart3 }];
 
 export const MOBILE_PRIMARY: NavItem["to"][] = ["/dashboard", "/transactions", "/accounts"];

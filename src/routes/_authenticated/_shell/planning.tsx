@@ -1,14 +1,15 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import type { ReactNode } from "react";
-import { ArrowRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { z } from "zod";
 import { PageHeader } from "@/components/app/PageHeader";
 import { Button } from "@/components/ui/button";
 import { useLedgerSheet } from "@/components/ledger/LedgerSheetContext";
 import { BudgetsPanel } from "@/components/planning/BudgetsPanel";
 import { GoalsPanel } from "@/components/planning/GoalsPanel";
-import { APP_TIMEZONE, currentMonthISO } from "@/lib/dates";
+import { APP_TIMEZONE, currentMonthISO, formatMonth, shiftMonthISO } from "@/lib/dates";
 import {
   balancesQuery,
   budgetsQuery,
@@ -55,12 +56,10 @@ export const Route = createFileRoute("/_authenticated/_shell/planning")({
   }),
   loader: async ({ context }) => {
     const id = context.user.id;
-    const prefs = await context.queryClient.ensureQueryData(preferencesQuery(id));
-    const tz = prefs?.timezone ?? APP_TIMEZONE;
-    await Promise.all([
+    const prefsPromise = context.queryClient.ensureQueryData(preferencesQuery(id));
+    const timezoneIndependent = [
       context.queryClient.ensureQueryData(balancesQuery(id)),
       context.queryClient.ensureQueryData(categoriesQuery(id)),
-      context.queryClient.ensureQueryData(budgetsQuery(id, currentMonthISO(new Date(), tz))),
       context.queryClient.ensureQueryData(loansQuery(id)),
       context.queryClient.ensureQueryData(loanRepaymentsQuery(id)),
       context.queryClient.ensureQueryData(recurrenceRulesQuery(id)),
@@ -69,6 +68,12 @@ export const Route = createFileRoute("/_authenticated/_shell/planning")({
       context.queryClient.ensureQueryData(savingsGoalsQuery(id)),
       context.queryClient.ensureQueryData(goalAllocationsQuery(id)),
       context.queryClient.ensureQueryData(earmarkableQuery(id)),
+    ];
+    const prefs = await prefsPromise;
+    const tz = prefs?.timezone ?? APP_TIMEZONE;
+    await Promise.all([
+      ...timezoneIndependent,
+      context.queryClient.ensureQueryData(budgetsQuery(id, currentMonthISO(new Date(), tz))),
     ]);
   },
   component: PlanningPage,
@@ -95,10 +100,21 @@ function PlanningPage() {
   const { openQuickAdd } = useLedgerSheet();
   const { data: prefs } = useSuspenseQuery(preferencesQuery(user.id));
   const tz = prefs?.timezone ?? APP_TIMEZONE;
+  const thisMonth = currentMonthISO(new Date(), tz);
+  const [month, setMonth] = useState(thisMonth);
+  const [openOverallNonce, setOpenOverallNonce] = useState(0);
   const { data: rules } = useSuspenseQuery(recurrenceRulesQuery(user.id));
   const { data: loans } = useSuspenseQuery(loansQuery(user.id));
+  const { data: monthBudgets = [] } = useQuery(budgetsQuery(user.id, month));
 
-  const active = rules.filter((r) => r.status === "active");
+  const monthStart = `${month}-01`;
+  const nextMonthStart = `${shiftMonthISO(month, 1)}-01`;
+  const active = rules.filter(
+    (r) =>
+      r.status === "active" &&
+      r.start_date < nextMonthStart &&
+      (r.end_date === null || r.end_date >= monthStart),
+  );
   const incomeRules = active.filter((r) => r.type === "income" && !r.loan_id && !r.investment_id);
   const billRules = active.filter((r) => r.type === "expense" && !r.loan_id && !r.investment_id);
   const loanRules = active.filter((r) => r.loan_id !== null);
@@ -107,6 +123,7 @@ function PlanningPage() {
   const loanIdsWithRule = new Set(rules.filter((r) => r.loan_id !== null).map((r) => r.loan_id));
   const loanFallback = openLoans
     .filter((l) => !loanIdsWithRule.has(l.id) && l.emi_paise !== null)
+    .filter((l) => (l.repayment_start_date ?? l.opening_date) < nextMonthStart)
     .reduce(
       (s, l) =>
         s +
@@ -115,75 +132,190 @@ function PlanningPage() {
         ),
       0,
     );
+
   const expectedIncome = incomeRules.reduce((s, r) => s + monthlyAmount(r), 0);
   const plannedBills = billRules.reduce((s, r) => s + monthlyAmount(r), 0);
   const loanPayments = loanRules.reduce((s, r) => s + monthlyAmount(r), 0) + loanFallback;
   const investments = investmentRules.reduce((s, r) => s + monthlyAmount(r), 0);
-  const unallocated = expectedIncome - plannedBills - loanPayments - investments;
+
+  const overallBudget = monthBudgets.find((b) => b.scope === "overall") ?? null;
+  const plannedLiving = overallBudget ? overallBudget.amount_paise : plannedBills;
+  const unallocated = expectedIncome - plannedLiving - loanPayments - investments;
+
+  const unpricedOutsideBudget = active.filter(
+    (r) => r.amount_paise === null && (r.loan_id !== null || r.investment_id !== null),
+  ).length;
+  const unpricedBills = billRules.filter((r) => r.amount_paise === null).length;
+  const unpricedCount = unpricedOutsideBudget + (overallBudget ? 0 : unpricedBills);
+
+  const rulesSearch = {
+    page: 1,
+    tab: "rules" as const,
+    q: "",
+    from: "",
+    to: "",
+    account: "",
+    category: "",
+    type: "",
+    txn: "",
+  };
 
   return (
     <>
-      <PageHeader title="Planning" description="This month's plan, budgets and savings goals." />
-      <section aria-label="Monthly plan">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <PlanCard label="Expected income" value={formatPaise(expectedIncome)}>
-            {incomeRules.length === 0 && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-2"
-                onClick={() =>
-                  openQuickAdd({
-                    type: "income",
-                    repeatMonthly: true,
-                    categoryHint: "salary",
-                  })
-                }
-              >
-                <Plus className="size-4" /> Set up salary
+      <PageHeader
+        title="Planning"
+        description="Plan each month, track budgets and set money aside for goals."
+        actions={
+          <div className="flex items-center gap-1">
+            <Button
+              size="icon"
+              variant="outline"
+              aria-label="Previous month"
+              onClick={() => setMonth(shiftMonthISO(month, -1))}
+            >
+              <ChevronLeft className="size-4" />
+            </Button>
+            <p className="min-w-[8.5rem] text-center text-sm font-medium capitalize">
+              {formatMonth(month, tz)}
+            </p>
+            <Button
+              size="icon"
+              variant="outline"
+              aria-label="Next month"
+              onClick={() => setMonth(shiftMonthISO(month, 1))}
+            >
+              <ChevronRight className="size-4" />
+            </Button>
+            {month !== thisMonth && (
+              <Button size="sm" variant="ghost" onClick={() => setMonth(thisMonth)}>
+                This month
               </Button>
             )}
-          </PlanCard>
-          <PlanCard label="Planned bills" value={formatPaise(plannedBills)} />
-          <PlanCard label="Loan payments" value={formatPaise(loanPayments)} />
-          <PlanCard label="Investments" value={formatPaise(investments)} />
-          <PlanCard
-            label="Unallocated"
-            value={formatPaise(unallocated)}
-            tone={unallocated < 0 ? "neg" : "pos"}
-          />
-        </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-muted-foreground">
-            Estimates from repeating income and bills. Loans and investments are counted once.
-            Balances are unchanged.
-          </p>
-          <div className="flex gap-1">
-            <Link
-              to="/loans"
-              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+          </div>
+        }
+      />
+
+      <section aria-label="Monthly plan">
+        <h2 className="mb-3 text-sm font-medium text-muted-foreground">Monthly plan</h2>
+        <div className="rounded-xl border bg-card">
+          <div className="border-b px-4 py-2.5">
+            <p className="text-sm font-medium">{formatMonth(month, tz)}</p>
+            <p className="text-xs text-muted-foreground">
+              Planned amounts only — they don't change account balances.
+            </p>
+          </div>
+          <div className="divide-y">
+            <PlanRow
+              label="Expected income"
+              value={formatPaise(expectedIncome)}
+              detail={
+                incomeRules.length === 0
+                  ? "No repeating income set up"
+                  : `${incomeRules.length} repeating ${incomeRules.length === 1 ? "income" : "incomes"}`
+              }
+              action={
+                incomeRules.length === 0 ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      openQuickAdd({
+                        type: "income",
+                        repeatMonthly: true,
+                        categoryHint: "salary",
+                      })
+                    }
+                  >
+                    <Plus className="size-3.5" /> Set up salary
+                  </Button>
+                ) : (
+                  <Link
+                    to="/transactions"
+                    search={rulesSearch}
+                    className="text-xs text-primary hover:underline"
+                  >
+                    Manage
+                  </Link>
+                )
+              }
+            />
+            <PlanRow
+              label="Planned living expenses"
+              value={formatPaise(plannedLiving)}
+              detail={
+                overallBudget
+                  ? `Overall budget · ${overallBudget.name}`
+                  : plannedBills > 0
+                    ? `Estimated from ${billRules.length} repeating ${billRules.length === 1 ? "bill" : "bills"}`
+                    : "No budget or repeating bills this month"
+              }
+              action={
+                <Button size="sm" variant="ghost" onClick={() => setOpenOverallNonce((n) => n + 1)}>
+                  {overallBudget ? "Edit budget" : "Set budget"}
+                </Button>
+              }
+            />
+            <PlanRow
+              label="Loan payments"
+              value={formatPaise(loanPayments)}
+              detail={
+                loanPayments > 0
+                  ? "EMI estimates from loans and repeating payments"
+                  : "Nothing planned this month"
+              }
+              action={
+                openLoans.length > 0 ? (
+                  <Link to="/loans" className="text-xs text-primary hover:underline">
+                    Manage
+                  </Link>
+                ) : undefined
+              }
+            />
+            <PlanRow
+              label="Investment contributions"
+              value={formatPaise(investments)}
+              detail={
+                investmentRules.length === 0
+                  ? "No repeating investments this month"
+                  : `${investmentRules.length} repeating ${investmentRules.length === 1 ? "contribution" : "contributions"}`
+              }
+              action={
+                <Link to="/investments" className="text-xs text-primary hover:underline">
+                  Manage
+                </Link>
+              }
+            />
+          </div>
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-t bg-muted/40 px-4 py-3">
+            <div>
+              <p className="text-sm font-medium">Left to allocate</p>
+              <p className="text-xs text-muted-foreground">
+                Expected income minus the amounts above.
+              </p>
+            </div>
+            <p
+              className={cn(
+                "text-base font-semibold tabular-nums",
+                unallocated < 0 && "text-negative",
+              )}
             >
-              Loans <ArrowRight className="size-3" />
-            </Link>
-            <Link
-              to="/investments"
-              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
-            >
-              Investments <ArrowRight className="size-3" />
-            </Link>
-            <Link
-              to="/reports"
-              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
-            >
-              Reports <ArrowRight className="size-3" />
-            </Link>
+              {formatPaise(unallocated)}
+            </p>
           </div>
         </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Living expenses use this month's overall budget when one is set, otherwise they are
+          estimated from repeating bills; category limits never add to this figure.
+          {unpricedCount > 0 &&
+            ` ${unpricedCount} repeating ${unpricedCount === 1 ? "item has" : "items have"} no fixed amount and ${unpricedCount === 1 ? "isn't" : "aren't"} included.`}
+        </p>
       </section>
 
       <section className="mt-8" aria-label="Budgets">
-        <h2 className="mb-3 text-sm font-medium text-muted-foreground">Budgets</h2>
-        <BudgetsPanel userId={user.id} tz={tz} />
+        <h2 className="mb-3 text-sm font-medium text-muted-foreground">
+          Budgets · {formatMonth(month, tz)}
+        </h2>
+        <BudgetsPanel userId={user.id} tz={tz} month={month} openOverallNonce={openOverallNonce} />
       </section>
 
       <section className="mt-8" aria-label="Savings goals">
@@ -194,30 +326,27 @@ function PlanningPage() {
   );
 }
 
-function PlanCard({
+function PlanRow({
   label,
   value,
-  tone,
-  children,
+  detail,
+  action,
 }: {
   label: string;
   value: string;
-  tone?: "neg" | "pos";
-  children?: ReactNode;
+  detail: ReactNode;
+  action?: ReactNode;
 }) {
   return (
-    <div className="rounded-xl border bg-card p-4">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p
-        className={cn(
-          "mt-1 text-xl font-semibold tabular-nums",
-          tone === "neg" && "text-negative",
-          tone === "pos" && "text-positive",
-        )}
-      >
-        {value}
-      </p>
-      {children}
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2.5">
+      <div className="min-w-0">
+        <p className="text-sm">{label}</p>
+        <p className="text-xs text-muted-foreground">{detail}</p>
+      </div>
+      <div className="ml-auto flex items-center gap-2">
+        <p className="text-sm font-medium tabular-nums">{value}</p>
+        {action}
+      </div>
     </div>
   );
 }

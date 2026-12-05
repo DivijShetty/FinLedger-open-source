@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { ChevronRight, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,10 +11,12 @@ import {
   categoriesQuery,
   loanRepaymentsQuery,
   loansQuery,
+  preferencesQuery,
   recurrenceRulesQuery,
   upcomingQuery,
   type LoanRow,
 } from "@/lib/queries";
+import { sortAccountsWithDefault } from "@/lib/utils";
 import { AddLoanDialog } from "./LoanForms";
 import { LoanSheet } from "./LoanSheet";
 
@@ -41,10 +43,15 @@ export function LoansPanel({ userId, tz }: { userId: string; tz: string }) {
   const { data: rules } = useSuspenseQuery(recurrenceRulesQuery(userId));
   const { data: upcoming } = useSuspenseQuery(upcomingQuery(userId));
   const { data: categories } = useSuspenseQuery(categoriesQuery(userId));
+  const { data: prefs } = useQuery(preferencesQuery(userId));
   const [adding, setAdding] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const accountList = accounts as AccountInfo[];
+  const accountList = sortAccountsWithDefault(
+    accounts as AccountInfo[],
+    prefs?.default_account_id,
+    (a) => a.account_id,
+  );
   const open = loans.filter((l) => l.status !== "closed");
   const closed = loans.filter((l) => l.status === "closed");
   const ordered = [...open, ...closed];

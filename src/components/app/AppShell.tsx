@@ -20,7 +20,7 @@ import {
   setDisplayPreferences,
 } from "@/lib/dates";
 import { DEFAULT_CURRENCY, isCurrency, setDisplayCurrency } from "@/lib/money";
-import { MOBILE_PRIMARY, NAV_ITEMS, SECONDARY_ITEMS } from "./nav";
+import { MOBILE_PRIMARY, NAV_ITEMS } from "./nav";
 import { cn } from "@/lib/utils";
 
 function useDisplayFormatSync(userId: string) {
@@ -121,7 +121,7 @@ export function AppShell({ userId }: { userId: string }) {
     [],
   );
   const primary = NAV_ITEMS.filter((i) => MOBILE_PRIMARY.includes(i.to));
-  const rest = [...NAV_ITEMS.filter((i) => !MOBILE_PRIMARY.includes(i.to)), ...SECONDARY_ITEMS];
+  const rest = NAV_ITEMS.filter((i) => !MOBILE_PRIMARY.includes(i.to));
   const { pathname } = useRouterState({ select: (s) => s.location });
   const showFab = !pathname.startsWith("/settings");
 

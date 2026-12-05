@@ -32,6 +32,7 @@ import { balancesQuery, categoriesQuery, preferencesQuery, profileQuery } from "
 import { errorMessage } from "@/lib/ledger";
 import { todayISO } from "@/lib/dates";
 import { DEFAULT_CURRENCY, isCurrency } from "@/lib/money";
+import { sortAccountsWithDefault, sortWithOtherLast } from "@/lib/utils";
 
 const ALL = "__all__";
 
@@ -234,7 +235,11 @@ export function ExportPanel({ userId, tz }: { userId: string; tz: string }) {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={ALL}>All accounts</SelectItem>
-                {balances.map((b) => (
+                {sortAccountsWithDefault(
+                  balances,
+                  prefs?.default_account_id,
+                  (b) => b.account_id,
+                ).map((b) => (
                   <SelectItem key={b.account_id} value={b.account_id}>
                     {b.name}
                   </SelectItem>
@@ -253,7 +258,7 @@ export function ExportPanel({ userId, tz }: { userId: string; tz: string }) {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={ALL}>All categories</SelectItem>
-                {categories.map((c) => (
+                {sortWithOtherLast(categories).map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     {c.name}
                   </SelectItem>

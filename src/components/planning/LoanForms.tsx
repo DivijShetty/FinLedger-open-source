@@ -28,6 +28,7 @@ import { useRequestId } from "@/hooks/use-request-id";
 import { todayISO, zonedToISO, nowTime, formatDate } from "@/lib/dates";
 import { EntryValidationError, errorMessage } from "@/lib/ledger";
 import { activeCurrency, formatPaise, parseRupeesToPaise } from "@/lib/money";
+import { sortWithOtherLast } from "@/lib/utils";
 import {
   EMI_FREQUENCIES,
   LOAN_KINDS,
@@ -614,7 +615,9 @@ export function AllocateDialog({
 }) {
   const qc = useQueryClient();
   const [requestId, renew] = useRequestId();
-  const expenseCategories = categories.filter((c) => c.kind === "expense" && !c.archived_at);
+  const expenseCategories = sortWithOtherLast(
+    categories.filter((c) => c.kind === "expense" && !c.archived_at),
+  );
   const defaultCategory =
     expenseCategories.find((c) => c.name.toLowerCase() === "loan interest")?.id ??
     expenseCategories[0]?.id ??
@@ -853,7 +856,9 @@ export function ScheduleDialog({
 }) {
   const qc = useQueryClient();
   const [requestId, renew] = useRequestId();
-  const expenseCategories = categories.filter((c) => c.kind === "expense" && !c.archived_at);
+  const expenseCategories = sortWithOtherLast(
+    categories.filter((c) => c.kind === "expense" && !c.archived_at),
+  );
   const defaultCategory =
     expenseCategories.find((c) => c.name.toLowerCase() === "loan interest")?.id ??
     expenseCategories[0]?.id ??

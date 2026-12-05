@@ -30,9 +30,11 @@ import {
   balancesQuery,
   categoriesQuery,
   investmentsQuery,
+  preferencesQuery,
   type InvestmentOperationRow,
 } from "@/lib/queries";
 import { supabase } from "@/lib/supabase";
+import { sortAccountsWithDefault, sortWithOtherLast } from "@/lib/utils";
 import { invalidatePlanning } from "./loanUi";
 
 type AccountOption = {
@@ -78,8 +80,13 @@ function occurredAt(date: string, tz: string): string {
 
 function useCounterAccounts(userId: string) {
   const { data: balances = [] } = useQuery(balancesQuery(userId));
-  return (balances as AccountOption[]).filter(
-    (a) => !a.archived_at && !a.is_liability && COUNTER_ACCOUNT_TYPES.has(a.type),
+  const { data: prefs } = useQuery(preferencesQuery(userId));
+  return sortAccountsWithDefault(
+    (balances as AccountOption[]).filter(
+      (a) => !a.archived_at && !a.is_liability && COUNTER_ACCOUNT_TYPES.has(a.type),
+    ),
+    prefs?.default_account_id,
+    (a) => a.account_id,
   );
 }
 
@@ -745,7 +752,9 @@ export function SipDialog({
   const [requestId, renew] = useRequestId();
   const accounts = useCounterAccounts(userId);
   const { data: categoryRows = [] } = useQuery(categoriesQuery(userId));
-  const categories = categoryRows.filter((c) => c.kind === "expense" && !c.archived_at);
+  const categories = sortWithOtherLast(
+    categoryRows.filter((c) => c.kind === "expense" && !c.archived_at),
+  );
   const [source, setSource] = useState(accounts[0]?.account_id ?? "");
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");

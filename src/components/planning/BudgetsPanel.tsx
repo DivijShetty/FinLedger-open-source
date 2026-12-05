@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ChevronLeft, ChevronRight, Loader2, Pencil, Plus } from "lucide-react";
+import { Archive, Loader2, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -32,12 +32,12 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/lib/supabase";
-import { currentMonthISO, formatMonth, shiftMonthISO } from "@/lib/dates";
+import { formatMonth } from "@/lib/dates";
 import { EntryValidationError, errorMessage } from "@/lib/ledger";
 import { activeCurrency, formatPaise, parseRupeesToPaise } from "@/lib/money";
 import { budgetProgress, type BudgetState } from "@/lib/loans";
 import { budgetSpendingQuery, budgetsQuery, categoriesQuery, type BudgetRow } from "@/lib/queries";
-import { cn } from "@/lib/utils";
+import { cn, sortWithOtherLast } from "@/lib/utils";
 
 function stateLabel(state: BudgetState): string {
   switch (state) {
@@ -91,10 +91,18 @@ function BudgetFigures({ spentPaise, amountPaise }: { spentPaise: number; amount
   );
 }
 
-export function BudgetsPanel({ userId, tz }: { userId: string; tz: string }) {
+export function BudgetsPanel({
+  userId,
+  tz,
+  month,
+  openOverallNonce = 0,
+}: {
+  userId: string;
+  tz: string;
+  month: string;
+  openOverallNonce?: number;
+}) {
   const qc = useQueryClient();
-  const [month, setMonth] = useState(() => currentMonthISO(new Date(), tz));
-  const thisMonth = currentMonthISO(new Date(), tz);
   const { data: budgets } = useQuery(budgetsQuery(userId, month));
   const { data: spending } = useQuery(budgetSpendingQuery(userId, month, tz));
   const { data: categories = [] } = useQuery(categoriesQuery(userId));
@@ -107,8 +115,19 @@ export function BudgetsPanel({ userId, tz }: { userId: string; tz: string }) {
   const expenseCategories = categories.filter((c) => c.kind === "expense" && !c.archived_at);
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
   const budgetedCategoryIds = new Set(categoryBudgets.map((b) => b.category_id));
-  const availableCategories = expenseCategories.filter((c) => !budgetedCategoryIds.has(c.id));
+  const availableCategories = sortWithOtherLast(
+    expenseCategories.filter((c) => !budgetedCategoryIds.has(c.id)),
+  );
   const totalSpent = spending?.totalPaise ?? 0;
+
+  const overallRef = useRef(overall);
+  overallRef.current = overall;
+  useEffect(() => {
+    if (!openOverallNonce) return;
+    const current = overallRef.current;
+    if (current) setEditing(current);
+    else setCreating("overall");
+  }, [openOverallNonce]);
 
   const archive = useMutation({
     mutationFn: async (budget: BudgetRow) => {
@@ -128,54 +147,21 @@ export function BudgetsPanel({ userId, tz }: { userId: string; tz: string }) {
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
-          <Button
-            size="icon"
-            variant="outline"
-            aria-label="Previous month"
-            onClick={() => setMonth(shiftMonthISO(month, -1))}
-          >
-            <ChevronLeft className="size-4" />
+      {availableCategories.length > 0 && (
+        <div className="mb-3 flex justify-end">
+          <Button variant="outline" size="sm" onClick={() => setCreating("category")}>
+            <Plus className="size-4" /> Category budget
           </Button>
-          <p className="min-w-[9.5rem] text-center text-sm font-medium capitalize">
-            {formatMonth(month, tz)}
-          </p>
-          <Button
-            size="icon"
-            variant="outline"
-            aria-label="Next month"
-            onClick={() => setMonth(shiftMonthISO(month, 1))}
-          >
-            <ChevronRight className="size-4" />
-          </Button>
-          {month !== thisMonth && (
-            <Button size="sm" variant="ghost" onClick={() => setMonth(thisMonth)}>
-              This month
-            </Button>
-          )}
         </div>
-        <div className="flex gap-2">
-          {availableCategories.length > 0 && (
-            <Button variant="outline" onClick={() => setCreating("category")}>
-              <Plus className="size-4" /> Category budget
-            </Button>
-          )}
-          {!overall && (
-            <Button onClick={() => setCreating("overall")}>
-              <Plus className="size-4" /> Overall budget
-            </Button>
-          )}
-        </div>
-      </div>
+      )}
 
       <section aria-label="Overall monthly budget">
         {overall ? (
-          <div className="rounded-xl border bg-card p-5">
+          <div className="rounded-xl border bg-card p-4">
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
               <div className="min-w-0">
-                <p className="text-sm text-muted-foreground">Overall monthly budget</p>
-                <p className="mt-1 break-words text-lg font-semibold">{overall.name}</p>
+                <p className="text-xs text-muted-foreground">Overall limit</p>
+                <p className="break-words text-base font-semibold">{overall.name}</p>
               </div>
               <div className="flex items-center gap-1">
                 <StateBadge state={budgetProgress(totalSpent, overall.amount_paise).state} />
@@ -197,17 +183,19 @@ export function BudgetsPanel({ userId, tz }: { userId: string; tz: string }) {
                 </Button>
               </div>
             </div>
-            <div className="mt-3">
+            <div className="mt-2">
               <BudgetFigures spentPaise={totalSpent} amountPaise={overall.amount_paise} />
             </div>
           </div>
         ) : (
-          <div className="rounded-xl border border-dashed p-5">
-            <p className="text-sm font-medium">No overall budget for {formatMonth(month, tz)}</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Set one monthly limit for all spending in this month.
-            </p>
-            <Button className="mt-3" size="sm" onClick={() => setCreating("overall")}>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed p-4">
+            <div>
+              <p className="text-sm font-medium">No overall limit for {formatMonth(month, tz)}</p>
+              <p className="text-xs text-muted-foreground">
+                One limit for all spending this month.
+              </p>
+            </div>
+            <Button size="sm" onClick={() => setCreating("overall")}>
               <Plus className="size-4" /> Set overall budget
             </Button>
           </div>
@@ -222,9 +210,8 @@ export function BudgetsPanel({ userId, tz }: { userId: string; tz: string }) {
           </span>
         </div>
         {categoryBudgets.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
-            No category limits this month. Category budgets track one expense category each,
-            independently of the overall limit.
+          <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+            No category limits this month. They're optional.
           </p>
         ) : (
           <ul className="divide-y rounded-xl border bg-card">
@@ -273,15 +260,15 @@ export function BudgetsPanel({ userId, tz }: { userId: string; tz: string }) {
         )}
       </section>
 
-      <p className="mt-4 text-xs text-muted-foreground">
-        Spending is derived from posted expenses and refunds in your timezone. Transfers, loan
-        principal repayments and expected recurring items are not counted. The overall limit and
-        category limits are reported independently, so spending is counted once in each view.
+      <p className="mt-3 text-xs text-muted-foreground">
+        Spending counts posted expenses net of refunds; transfers and loan principal aren't
+        included. Category limits are independent of the overall limit, so they never add to it.
       </p>
 
       {(creating || editing) && (
         <BudgetDialog
           userId={userId}
+          tz={tz}
           month={month}
           budget={editing}
           defaultScope={creating ?? "overall"}
@@ -328,6 +315,7 @@ function paiseToInput(paise: number): string {
 
 function BudgetDialog({
   userId,
+  tz,
   month,
   budget,
   defaultScope,
@@ -335,6 +323,7 @@ function BudgetDialog({
   onClose,
 }: {
   userId: string;
+  tz: string;
   month: string;
   budget: BudgetRow | null;
   defaultScope: "overall" | "category";
@@ -396,7 +385,7 @@ function BudgetDialog({
             {budget ? "Edit budget" : scope === "overall" ? "Overall budget" : "Category budget"}
           </DialogTitle>
           <DialogDescription>
-            {formatMonth(month)}. Limits apply to this month only; spending is net of refunds.
+            {formatMonth(month, tz)}. Limits apply to this month only; spending is net of refunds.
           </DialogDescription>
         </DialogHeader>
         <form

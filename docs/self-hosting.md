@@ -61,7 +61,7 @@ For a local stack instead of a cloud project, run `supabase start` and use
 
 ## 5. Apply the migrations
 
-The 21 append-only migrations under `supabase/migrations/` are applied in
+The 22 append-only migrations under `supabase/migrations/` are applied in
 filename order:
 
 ```bash

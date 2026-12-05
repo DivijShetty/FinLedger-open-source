@@ -296,7 +296,7 @@ export function GoalsPanel({ userId, tz }: { userId: string; tz: string }) {
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          Goals earmark money you already have. They never move funds or count as extra assets.
+          Earmark money you already have; goals never move funds or add to what you own.
         </p>
         <Button onClick={() => setAdding(true)}>
           <Plus className="size-4" /> Add goal
@@ -304,38 +304,31 @@ export function GoalsPanel({ userId, tz }: { userId: string; tz: string }) {
       </div>
 
       {goals.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-8 text-center">
+        <div className="rounded-xl border border-dashed p-6 text-center">
           <p className="text-sm font-medium">No savings goals yet</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
             Create a goal for an emergency fund, a purchase or a loan payoff, then earmark part of
             your available money toward it.
           </p>
-          <Button className="mt-3" onClick={() => setAdding(true)}>
-            <Plus className="size-4" /> Add your first goal
-          </Button>
         </div>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-3" aria-label="Goal summary">
-            <div className="rounded-xl border bg-card p-4">
-              <p className="text-sm text-muted-foreground">Earmarked</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">{formatPaise(used)}</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Across {openGoals.length} open {openGoals.length === 1 ? "goal" : "goals"}
-              </p>
-            </div>
-            <div className="rounded-xl border bg-card p-4">
-              <p className="text-sm text-muted-foreground">Available to earmark</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">{formatPaise(available)}</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Positive balances not yet set aside
-              </p>
-            </div>
-            <div className="rounded-xl border bg-card p-4">
-              <p className="text-sm text-muted-foreground">Completed</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">{completedCount}</p>
-              <p className="mt-1 text-xs text-muted-foreground">Reopen any goal to earmark again</p>
-            </div>
+          <div
+            className="mb-4 flex flex-wrap items-baseline gap-x-6 gap-y-1 rounded-xl border bg-card px-4 py-3 text-sm"
+            aria-label="Goal summary"
+          >
+            <p>
+              <span className="text-muted-foreground">Earmarked</span>{" "}
+              <span className="font-medium tabular-nums">{formatPaise(used)}</span>
+            </p>
+            <p>
+              <span className="text-muted-foreground">Available to earmark</span>{" "}
+              <span className="font-medium tabular-nums">{formatPaise(available)}</span>
+            </p>
+            <p>
+              <span className="text-muted-foreground">Completed</span>{" "}
+              <span className="font-medium tabular-nums">{completedCount}</span>
+            </p>
           </div>
 
           {openGoals.length > 0 && (

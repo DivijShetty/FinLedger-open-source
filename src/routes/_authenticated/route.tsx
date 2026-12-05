@@ -12,24 +12,40 @@ export const Route = createFileRoute("/_authenticated")({
     meta: [{ name: "robots", content: "noindex, nofollow" }],
   }),
   beforeLoad: async ({ context, location }) => {
-    const { data } = await supabase.auth.getUser();
-    const user = data.user;
-    if (!user) throw redirect({ to: "/login" });
-    // Server decides access from the active membership (fail-closed).
-    const { data: allowed, error } = await supabase.rpc("ensure_profile");
-    if (error || !allowed) {
-      const state = error ? null : await fetchAccessState();
+    // Local read: the session is validated server-side below and by the DB on every request.
+    const { data: session } = await supabase.auth.getSession();
+    const sessionUser = session.session?.user;
+    if (!sessionUser) throw redirect({ to: "/login" });
+    // Cache the fail-closed gate briefly so sibling-page navigation does not repeat the
+    // auth round trip. The DB still enforces membership on every query.
+    const gate = await context.queryClient.fetchQuery({
+      queryKey: ["access-gate", sessionUser.id],
+      queryFn: async () => {
+        const { data } = await supabase.auth.getUser();
+        if (!data.user) return { user: null, allowed: false, failed: false };
+        const { data: allowed, error } = await supabase.rpc("ensure_profile");
+        return {
+          user: { id: data.user.id, email: data.user.email ?? "" },
+          allowed: !error && Boolean(allowed),
+          failed: Boolean(error),
+        };
+      },
+      staleTime: 30_000,
+    });
+    if (!gate.user) throw redirect({ to: "/login" });
+    if (!gate.allowed) {
+      const state = gate.failed ? null : await fetchAccessState();
       throw redirect({ to: "/restricted", search: { reason: accessReason(state) } });
     }
     const profile = await context.queryClient.fetchQuery({
-      ...profileQuery(user.id),
+      ...profileQuery(sessionUser.id),
       staleTime: 30_000,
     });
     if (!profile) throw redirect({ to: "/restricted" });
     const onboarding = location.pathname === "/onboarding";
     if (!profile.onboarding_completed_at && !onboarding) throw redirect({ to: "/onboarding" });
     if (profile.onboarding_completed_at && onboarding) throw redirect({ to: "/dashboard" });
-    return { user: { id: user.id, email: user.email ?? "" } };
+    return { user: gate.user };
   },
   component: () => <Outlet />,
 });

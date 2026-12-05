@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { errorMessage } from "@/lib/ledger";
-import { cn } from "@/lib/utils";
+import { compareOptionNames, cn, isOtherOption } from "@/lib/utils";
 
 export type CategoryOption = { id: string; name: string; archived_at: string | null };
 
@@ -35,17 +35,46 @@ export function CategoryPicker({
   const listRef = useRef<HTMLDivElement>(null);
 
   const selected = options.find((c) => c.id === value) ?? null;
-  const rank = useMemo(() => new Map(recent.map((id, i) => [id, i])), [recent]);
   const trimmed = query.trim();
-  const filtered = useMemo(() => {
-    const q = trimmed.toLowerCase();
-    const list = q ? options.filter((c) => c.name.toLowerCase().includes(q)) : options;
-    return list;
-  }, [options, trimmed]);
+  const searching = trimmed.length > 0;
   const exactMatch = options.some((c) => c.name.toLowerCase() === trimmed.toLowerCase());
-  const canCreate = trimmed.length > 0 && !exactMatch;
-  const rows = filtered.length;
-  const total = rows + (canCreate ? 1 : 0);
+  const canCreate = searching && !exactMatch;
+
+  // Recently used first, then the remaining categories alphabetically. "Other" is
+  // never part of the recent group and is always shown last.
+  const { recentOptions, restOptions, otherOptions } = useMemo(() => {
+    const q = trimmed.toLowerCase();
+    const byId = new Map(options.map((c) => [c.id, c]));
+    const seen = new Set<string>();
+    const recentOptions: CategoryOption[] = [];
+    if (!searching) {
+      for (const id of recent) {
+        const c = byId.get(id);
+        if (c && !seen.has(c.id) && !isOtherOption(c.name)) {
+          seen.add(c.id);
+          recentOptions.push(c);
+        }
+      }
+    }
+    const matches = options.filter((c) => !q || c.name.toLowerCase().includes(q));
+    const otherOptions = matches.filter((c) => isOtherOption(c.name));
+    const restOptions = matches
+      .filter((c) => !isOtherOption(c.name) && !seen.has(c.id))
+      .sort((a, b) => compareOptionNames(a.name, b.name));
+    return { recentOptions, restOptions, otherOptions };
+  }, [options, recent, searching, trimmed]);
+
+  const ordered = useMemo(
+    () => [...recentOptions, ...restOptions, ...otherOptions],
+    [recentOptions, restOptions, otherOptions],
+  );
+  const total = ordered.length + (canCreate ? 1 : 0);
+  const indexById = useMemo(
+    () => new Map(ordered.map((c, i) => [c.id, i + (canCreate ? 1 : 0)])),
+    [ordered, canCreate],
+  );
+  const recentCount = recentOptions.length;
+  const showGroupHeaders = !searching && recentCount > 0;
 
   useEffect(() => {
     if (!open) return;
@@ -56,13 +85,18 @@ export function CategoryPicker({
     return () => document.removeEventListener("mousedown", onDown);
   }, [open]);
 
+  const orderedRef = useRef(ordered);
+  orderedRef.current = ordered;
+
   useEffect(() => {
     if (!open) return;
-    setActive(() => {
-      const i = filtered.findIndex((c) => c.id === value);
-      return Math.max(0, i);
-    });
-  }, [open, filtered, value]);
+    setActive(
+      Math.max(
+        0,
+        orderedRef.current.findIndex((c) => c.id === value),
+      ),
+    );
+  }, [open, value]);
 
   useEffect(() => {
     if (!open) return;
@@ -108,12 +142,34 @@ export function CategoryPicker({
         void createCategory();
         return;
       }
-      const pick = filtered[canCreate ? active - 1 : active];
+      const pick = ordered[canCreate ? active - 1 : active];
       if (pick) choose(pick.id);
     } else if (e.key === "Escape") {
       e.preventDefault();
       setOpen(false);
     }
+  }
+
+  function renderOption(c: CategoryOption) {
+    const idx = indexById.get(c.id) ?? 0;
+    return (
+      <button
+        key={c.id}
+        type="button"
+        data-idx={idx}
+        role="option"
+        aria-selected={c.id === value}
+        onMouseEnter={() => setActive(idx)}
+        onClick={() => choose(c.id)}
+        className={cn(
+          "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm",
+          active === idx && "bg-accent text-accent-foreground",
+        )}
+      >
+        <Check className={cn("size-4 shrink-0", c.id === value ? "opacity-100" : "opacity-0")} />
+        <span className="truncate">{c.name}</span>
+      </button>
+    );
   }
 
   return (
@@ -148,6 +204,7 @@ export function CategoryPicker({
             }}
             onKeyDown={onKeyDown}
             placeholder="Search categories"
+            aria-label="Search categories"
             autoComplete="off"
             spellCheck={false}
             className="h-9 w-full border-b bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground"
@@ -174,33 +231,13 @@ export function CategoryPicker({
                 Create “{trimmed.slice(0, 60)}”
               </button>
             )}
-            {filtered.map((c, i) => {
-              const idx = canCreate ? i + 1 : i;
-              const isRecent = rank.has(c.id);
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  data-idx={idx}
-                  role="option"
-                  aria-selected={c.id === value}
-                  onMouseEnter={() => setActive(idx)}
-                  onClick={() => choose(c.id)}
-                  className={cn(
-                    "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm",
-                    active === idx && "bg-accent text-accent-foreground",
-                  )}
-                >
-                  <Check
-                    className={cn("size-4 shrink-0", c.id === value ? "opacity-100" : "opacity-0")}
-                  />
-                  <span className="truncate">{c.name}</span>
-                  {isRecent && !trimmed && (
-                    <span className="ml-auto shrink-0 text-xs text-muted-foreground">Recent</span>
-                  )}
-                </button>
-              );
-            })}
+            {showGroupHeaders && <GroupLabel>Recently used</GroupLabel>}
+            {recentOptions.map(renderOption)}
+            {showGroupHeaders && (restOptions.length > 0 || otherOptions.length > 0) && (
+              <GroupLabel>All categories</GroupLabel>
+            )}
+            {restOptions.map(renderOption)}
+            {otherOptions.map(renderOption)}
             {total === 0 && (
               <p className="px-2 py-2 text-sm text-muted-foreground">No matching category</p>
             )}
@@ -208,5 +245,16 @@ export function CategoryPicker({
         </div>
       )}
     </div>
+  );
+}
+
+function GroupLabel({ children }: { children: ReactNode }) {
+  return (
+    <p
+      role="presentation"
+      className="px-2 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
+    >
+      {children}
+    </p>
   );
 }

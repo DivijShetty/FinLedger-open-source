@@ -69,7 +69,7 @@ import {
   upcomingQuery,
   type TxnRow,
 } from "@/lib/queries";
-import { cn } from "@/lib/utils";
+import { cn, sortAccountsWithDefault, sortWithOtherLast } from "@/lib/utils";
 
 const searchSchema = z.object({
   page: z.number().default(1),
@@ -371,7 +371,11 @@ function TransactionsPage() {
                   label="Account"
                   value={search.account}
                   onChange={(v) => set({ account: v })}
-                  options={accounts.map((a) => ({
+                  options={sortAccountsWithDefault(
+                    accounts,
+                    prefs?.default_account_id,
+                    (a) => a.account_id,
+                  ).map((a) => ({
                     value: a.account_id,
                     label: a.name + (a.archived_at ? " (archived)" : ""),
                   }))}
@@ -381,7 +385,7 @@ function TransactionsPage() {
                     label="Category"
                     value={search.category}
                     onChange={(v) => set({ category: v })}
-                    options={categories.map((c) => ({
+                    options={sortWithOtherLast(categories).map((c) => ({
                       value: c.id,
                       label: c.name + (c.kind === "income" ? " (income)" : ""),
                     }))}

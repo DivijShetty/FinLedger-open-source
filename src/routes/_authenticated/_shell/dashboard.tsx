@@ -39,16 +39,20 @@ export const Route = createFileRoute("/_authenticated/_shell/dashboard")({
   }),
   loader: async ({ context }) => {
     const id = context.user.id;
-    const prefs = await context.queryClient.ensureQueryData(preferencesQuery(id));
-    const tz = prefs?.timezone ?? APP_TIMEZONE;
-    await Promise.all([
+    const prefsPromise = context.queryClient.ensureQueryData(preferencesQuery(id));
+    const timezoneIndependent = [
       context.queryClient.ensureQueryData(balancesQuery(id)),
-      context.queryClient.ensureQueryData(activityQuery(id, "this-month", tz)),
       context.queryClient.ensureQueryData(recentTransactionsQuery(id)),
       context.queryClient.ensureQueryData(upcomingQuery(id)),
-      context.queryClient.ensureQueryData(budgetsQuery(id, currentMonthISO(new Date(), tz))),
       context.queryClient.ensureQueryData(loansQuery(id)),
       context.queryClient.ensureQueryData(recurrenceRulesQuery(id)),
+    ];
+    const prefs = await prefsPromise;
+    const tz = prefs?.timezone ?? APP_TIMEZONE;
+    await Promise.all([
+      ...timezoneIndependent,
+      context.queryClient.ensureQueryData(activityQuery(id, "this-month", tz)),
+      context.queryClient.ensureQueryData(budgetsQuery(id, currentMonthISO(new Date(), tz))),
     ]);
   },
   component: Dashboard,
@@ -154,7 +158,7 @@ function Dashboard() {
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="font-medium">This month</h2>
             <Link to="/reports" className="text-sm text-primary hover:underline">
-              Reports
+              Analytics
             </Link>
           </div>
           <dl className="mt-3 space-y-2 text-sm">

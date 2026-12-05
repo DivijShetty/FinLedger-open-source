@@ -29,7 +29,8 @@ import {
   type GoalLike,
   type Holding,
 } from "@/lib/investments";
-import { balancesQuery, investmentsQuery } from "@/lib/queries";
+import { balancesQuery, investmentsQuery, preferencesQuery } from "@/lib/queries";
+import { compareOptionNames, sortAccountsWithDefault } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import { invalidatePlanning, paiseInput } from "./loanUi";
 
@@ -79,10 +80,17 @@ function GoalLinkFields({
 }) {
   const { data: balances = [] } = useQuery(balancesQuery(userId));
   const { data: holdings = [] } = useQuery(investmentsQuery(userId));
-  const accounts = (balances as AccountOpt[]).filter(
-    (a) => !a.archived_at && !a.is_liability && a.type !== "investment",
+  const { data: prefs } = useQuery(preferencesQuery(userId));
+  const accounts = sortAccountsWithDefault(
+    (balances as AccountOpt[]).filter(
+      (a) => !a.archived_at && !a.is_liability && a.type !== "investment",
+    ),
+    prefs?.default_account_id,
+    (a) => a.account_id,
   );
-  const activeHoldings = (holdings as Holding[]).filter((h) => h.status === "active");
+  const activeHoldings = (holdings as Holding[])
+    .filter((h) => h.status === "active")
+    .sort((a, b) => compareOptionNames(a.name, b.name));
 
   return (
     <div className="space-y-3">
