@@ -37,7 +37,6 @@ import {
 } from "@/lib/loans";
 import {
   balancesQuery,
-  categoriesQuery,
   loansQuery,
   type LoanFrequency,
   type LoanRepaymentRow,

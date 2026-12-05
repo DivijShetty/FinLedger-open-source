@@ -42,7 +42,7 @@ use the editor.
 - SECURITY DEFINER helpers live in the non-exposed `private` schema. Why: keep them out of the Data API.
 - Protected pages live under `src/routes/_authenticated/` (client-only gate, `ssr: false`); pages with the app chrome go under `_authenticated/_shell/`. Why: Supabase session is in browser storage.
 - Dates display as DD/MM/YYYY in Asia/Kolkata; currency INR with Indian grouping (`src/lib/money.ts`, `src/lib/dates.ts`).
-- Work proceeds phase by phase as listed in `roadmap.md`; never start the next phase without the user's explicit approval. F02-UX (UI/navigation/usability audit and incremental quality-of-life work) may proceed independently of F02-D acceptance, using the local environment, and precedes new financial modules. Backup or production-deployment work must not block UI or functional improvements. F02-UX must not rebuild the app or change the stack.
+- Work proceeds phase by phase as listed in the project roadmap; never start the next phase without the user's explicit approval. F02-UX (UI/navigation/usability audit and incremental quality-of-life work) may proceed independently of F02-D acceptance, using the local environment, and precedes new financial modules. Backup or production-deployment work must not block UI or functional improvements. F02-UX must not rebuild the app or change the stack.
 
 ## Product and UX rules
 - FinLedger is an open-source, multi-user application. Priorities, in order: ease of use, financial correctness, quality-of-life, strict user-data isolation, mobile/desktop compatibility, maintainability and simplicity.

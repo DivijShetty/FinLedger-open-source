@@ -182,7 +182,80 @@ warnings and never block authentication itself.
 | `supabase/tests/f02s_privileges.py` | effective privilege matrix and denials on bare PostgreSQL (51 checks) |
 | `supabase/tests/f02m_api.py` | HTTP/API-level JWT verification on the local Supabase stack (71 checks) |
 | `supabase/tests/f02s_fresh_install.py` | documented self-hosting sequence on a reset local stack (47 checks) |
+| `supabase/tests/f04_local.py` | recurrence, timezone, authorization and ledger checks (135 checks) |
+| `supabase/tests/f05_local.py` | budgets, loans, allocation and authorization checks (118 checks) |
+| `supabase/tests/f06_local.py` | investments, goals, earmarks and authorization checks (101 checks) |
+| `supabase/tests/f08b_adversarial.py` | adversarial cross-user, disabled-member, unconfirmed and concurrency attacks |
+| `supabase/tests/f08b_privileges.py` | effective privilege audit with a non-superuser migration owner |
 
 The bare-PostgreSQL suites simulate roles and RLS; they cannot prove HTTP JWT
 verification, so `f02m_api.py` exercises real tokens issued by the local GoTrue
 service.
+
+## 9. Routes, assets and browser metadata
+
+### Route inventory
+
+TanStack Start file routes live under `src/routes/`. No route hardcodes a
+production domain; authentication callbacks use `window.location.origin`.
+
+| Path | Access | Purpose |
+| --- | --- | --- |
+| `/` | public, redirect | Sends signed-in users to `/dashboard`, others to `/login`. |
+| `/login` | public | Google sign-in. `noindex`. |
+| `/restricted` | public | Explains why access was refused. `noindex`. |
+| `/_authenticated` | gate | Session + membership check, onboarding enforcement. `noindex, nofollow`. |
+| `/onboarding` | authenticated | Starting balances; only reachable before onboarding completes. |
+| `/dashboard` | authenticated | Balances and period summaries. |
+| `/transactions` | authenticated | Ledger, filters in the URL, upcoming and recurring rules tabs. |
+| `/accounts` | authenticated | Account list and balances. |
+| `/categories` | authenticated | Income and expense categories; linked from Settings. |
+| `/planning` | authenticated | Budgets, loans, investments and goals tabs. |
+| `/budgets`, `/loans`, `/investments`, `/goals` | authenticated | Redirect to the matching `/planning` tab. |
+| `/recurring` | authenticated | Redirects to `/transactions?tab=rules`. |
+| `/reports` | authenticated | Reports and exports. |
+| `/data` | authenticated | CSV/Excel/JSON export and CSV import; linked from Settings. |
+| `/settings` | authenticated | Profile, appearance, categories and data preferences. |
+
+Guard behaviour:
+
+- `/_authenticated` sends anonymous users to `/login`, refused users to
+  `/restricted?reason=…`, and enforces onboarding in both directions. Because
+  `/onboarding` is itself under `_authenticated`, the gate exempts it by
+  pathname, which prevents a redirect loop.
+- No route accepts a redirect target from the query string, so there is no
+  open-redirect surface. OAuth returns to `window.location.origin`.
+- Unknown paths render the root not-found component; no catch-all route hides
+  404s.
+- Transaction filters and sheet ids are validated in `validateSearch`; unknown
+  or mistyped values fall back to defaults. Back/forward restores URL state.
+
+### Environment-independent URLs and metadata
+
+Runtime navigation and auth never reference a fixed domain. `VITE_SITE_URL` is
+optional and used only to make the Open Graph image URL absolute; unset,
+metadata stays relative, so self-hosted builds need no domain configuration.
+
+- Root default title: `FinLedger — Personal Finance Manager`.
+- Page titles: `<Page> · FinLedger`; route heads override title/description.
+- Authenticated routes inherit `robots: noindex, nofollow`; `/`, `/login` and
+  `/restricted` also set `noindex`.
+- `robots.txt` disallows application paths. This is **not** an authorization
+  mechanism: PostgreSQL RLS and `private.is_allowed()` remain the only access
+  control.
+
+### Assets (all in `public/`)
+
+| File | Use |
+| --- | --- |
+| `favicon.svg` | Primary icon, modern browsers. |
+| `favicon.ico` | Fallback, 16/32/48 PNG-embedded entries. |
+| `favicon-32.png` | Explicit 32×32 PNG. |
+| `apple-touch-icon.png` | 180×180 iOS home screen. |
+| `icon-192.png`, `icon-512.png` | Web app manifest icons. |
+| `og-image.png` | 1200×630 brand-only social card. |
+| `site.webmanifest` | Install metadata; offline caching is handled by `sw.js`. |
+| `offline.html`, `sw.js` | Offline fallback and cache rules (ledger data is never cached). |
+
+The mark is simple geometry (rounded square plus an F built from three bars) so
+it stays legible at 16 px. No third-party logo or licensed artwork is used.

@@ -47,12 +47,10 @@ AGENTS.md                   architecture rules + database operations policy
 ## Documentation
 
 - [Product requirements](docs/product-requirements.md)
-- [Architecture](docs/architecture.md)
-- [Branding, URLs and browser metadata](docs/branding-and-urls.md)
+- [Architecture](docs/architecture.md) — includes routes, assets and browser metadata
 - [Privacy and deletion](docs/privacy-and-deletion.md)
 - [Self-hosting guide](docs/self-hosting.md)
 - [Public release policy](docs/public-release.md)
-- [Controlled production deployment](docs/production-deployment.md)
 
 ## Requirements
 
@@ -89,20 +87,14 @@ are excluded from Prettier/ESLint formatting but remain inside `tsc` checking.
 
 ## Environment
 
-`.env` is tracked in this repository **as a deliberate Lovable template exception**.
-It contains only public Supabase configuration — project ref, project URL and the
-publishable (anon) key, which ship in the client bundle anyway. It contains no
-service-role key, database password or other secret. `src/lib/supabase.ts` reads
-`VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` from the environment,
-validates them, and refuses to start on missing, malformed or privileged values;
-there is no hardcoded fallback. Lovable's GitHub sync mirrors file deletions back
-into the editor, so untracking the file would risk breaking the Lovable project;
-the exception is documented in `.gitignore` and `AGENTS.md`.
+Copy `.env.example` to `.env` and fill in your Supabase URL and publishable
+key. `.env` is untracked. `src/lib/supabase.ts` reads `VITE_SUPABASE_URL` and
+`VITE_SUPABASE_PUBLISHABLE_KEY`, validates them, and refuses to start on
+missing, malformed or privileged values; there is no hardcoded fallback.
 
-`.env.example` documents the variable names with placeholders and public/local
-examples. Never add `SUPABASE_SERVICE_ROLE_KEY`, database passwords or similar
-secrets to any tracked file: server-side secrets live in Lovable Secrets
-(Lovable Cloud) or the local process environment.
+Never add `SUPABASE_SERVICE_ROLE_KEY`, database passwords or similar secrets to
+any tracked file. Server-side secrets belong in your host's secret store or the
+local process environment.
 
 ## Authentication setup
 
@@ -124,19 +116,19 @@ dashboard loads; sign in with any other Google account and confirm `/restricted`
 
 ## Database safety policy
 
-The connected Supabase project is the operational database and holds real personal
-financial records. The full policy lives in `AGENTS.md`; in short:
+Treat any project holding real financial records with care. The full policy
+lives in `AGENTS.md`; in short:
 
 - Live-project work is **read-only inspection only** (schema, policies, advisors,
-  counts, derived balances). Any INSERT/UPDATE/DELETE, migration, grant or auth change
-  needs explicit owner approval.
-- Never reset the operational project, delete financial records, repeat onboarding or
+  counts, derived balances). Any INSERT/UPDATE/DELETE, migration, grant or auth
+  change needs the operator's explicit approval.
+- Never reset a live project, delete financial records, repeat onboarding or
   create synthetic records there.
 - Schema replay, integration and concurrency tests run against a disposable local
   Postgres 17 built verbatim from `supabase/migrations/` (see
-  `supabase/tests/f02_local.py`), never against the operational project.
-- Do not add or edit `supabase/migrations/` or `drizzle/` locally — request schema
-  changes through Lovable.
+  `supabase/tests/f02_local.py`), never against a live project.
+- For the hosted edition, request schema changes through Lovable rather than
+  editing `supabase/migrations/` by hand.
 
 ## Workflow: Lovable, GitHub and Qoder
 
@@ -149,38 +141,9 @@ financial records. The full policy lives in `AGENTS.md`; in short:
   database rules in `AGENTS.md` apply to every agent and editor working on this repo.
 - Files whose header says "automatically generated" are Lovable-owned: never edit them.
 
-## Verification status (as of F02)
+## Status
 
-| Check                       | Result                                                                                                                                                                               |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| TypeScript (`tsc --noEmit`) | 0 errors                                                                                                                                                                             |
-| ESLint                      | 0 errors, 0 warnings                                                                                                                                                                 |
-| Vitest unit tests           | 51/51 passing                                                                                                                                                                        |
-| Production build            | passes (`vite build`, nitro/Cloudflare output)                                                                                                                                       |
-| Isolated database suite     | 67/67 checks on Docker Postgres 17.12, all 5 migrations replayed verbatim (edit/void/refund concurrency, idempotency, archived accounts, cross-owner isolation, deferred invariants) |
-
-Not yet verified:
-
-- Google provider and redirect-URL configuration in the live project.
-- Authenticated responsive walkthrough of the in-app screens.
-- Production deployment: migrations 006–008, the cloud-only encrypted backup
-  and restore verification, and the disposable-project Auth identity dry run
-  are still awaiting explicit owner approval. The Free Plan has no automatic
-  backups or PITR; the path is a private Cloudflare R2 bucket written by an
-  ephemeral GitHub Actions runner in a private operational repository, with a
-  single exported snapshot, bounded 90-day checkpoints and isolated restore
-  verification, documented in
-  [the deployment runbook](docs/production-deployment.md). Stage A prepared
-  and pushed those scripts and manual-dispatch workflows to the private
-  operational repository, verified by a synthetic-only backup/restore round
-  trip. No live backup, migration, application-repository push or schedule has
-  occurred, and Auth recovery remains unverified until the dry run passes.
-
-## Roadmap
-
-See [roadmap.md](./roadmap.md). F02-D preflight is complete and the cloud
-backup architecture is accepted in principle. The Free Plan path uses one
-exported snapshot, client-side encryption before upload to private R2, bounded
-checkpoints and isolated restore verification; it awaits the consolidated
-execution stage and explicit approval. F02-UX may proceed independently of
-F02-D acceptance and precedes new financial modules; F03 has not started.
+Feature-complete for the current scope. Verification: TypeScript 0 errors,
+ESLint 0 errors and 0 warnings, Vitest 128/128, production build passes. The
+isolated database suites are listed in
+[Architecture §8](docs/architecture.md#8-verification-surfaces).

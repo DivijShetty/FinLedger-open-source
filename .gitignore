@@ -23,10 +23,8 @@ dist-ssr
 # Supabase CLI local cache
 supabase/.temp/
 
-# Environment files. .env stays tracked as a documented Lovable template exception:
-# it holds only public Supabase config (project ref, URL, publishable key), and
-# Lovable's GitHub sync mirrors file deletions back into the editor. Never add
-# secrets here; service-role keys belong in Lovable Secrets / local process env.
+# Environment files. Never commit secrets; keep only public configuration in
+# .env.example.
 .env
 .env.*
 !.env.example

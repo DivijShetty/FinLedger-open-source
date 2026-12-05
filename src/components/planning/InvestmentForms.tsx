@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useRequestId } from "@/hooks/use-request-id";
-import { APP_TIMEZONE, todayISO, zonedToISO } from "@/lib/dates";
+import { todayISO, zonedToISO } from "@/lib/dates";
 import { EntryValidationError, errorMessage } from "@/lib/ledger";
 import { formatPaise, parseRupeesToPaise } from "@/lib/money";
 import { INVESTMENT_KIND_OPTIONS, type Holding, type InvestmentKind } from "@/lib/investments";

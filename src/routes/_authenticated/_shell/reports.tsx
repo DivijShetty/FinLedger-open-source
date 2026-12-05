@@ -39,7 +39,6 @@ import {
   upcomingQuery,
 } from "@/lib/queries";
 import {
-  EMPTY_FILTER,
   REPORT_PRESETS,
   UNCATEGORISED,
   budgetReport,

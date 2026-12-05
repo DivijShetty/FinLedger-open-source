@@ -241,16 +241,7 @@ shows upcoming income and expenses without duplicating rule management.
 
 ## 9. Phase order
 
-1. F02-D production acceptance.
-2. F02-UX acceptance — local work complete; the authenticated walkthrough awaits
-   owner Google sign-in.
-3. F02-T accurate financial time — implemented locally (timezone-aware helpers,
-   editable time, timezone preference); no schema change required.
-4. F03 Dashboard and F04 recurring transactions — prioritised together; F04
-   needs an approved migration (recurrence rules, occurrences, RPCs, cron).
-5. Remaining financial modules (F05 onward in [roadmap.md](../roadmap.md)).
-
-No phase starts without explicit owner approval. F02-UX must not be used as an
-excuse to redesign the stack, duplicate existing workflows or ship unfinished
-module surfaces. F04 must not expose recurring management until its schema,
-RPCs and isolation tests are approved and applied.
+The functional phases through F08 are implemented. Production acceptance and
+deployment remain owner-gated and are tracked outside this document; no phase
+starts without explicit owner approval, and unfinished modules must not be
+exposed as functional pages.

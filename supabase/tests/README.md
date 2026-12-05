@@ -19,7 +19,17 @@ behaviour. Each script creates and drops its own database.
   forward recovery including F02-S (28 checks).
 - `f02s_privileges.py` — effective privilege matrix for PUBLIC/anon/
   authenticated/service_role, role-simulated denials and legitimate owner
-  operations (48 checks).
+  operations (51 checks).
+- `f04_local.py` — recurring engine, timezone boundaries, authorization and
+  ledger checks, including concurrent catch-up (135 checks).
+- `f05_local.py` — budgets, loans, repayment allocation and authorization
+  checks (118 checks).
+- `f06_local.py` — investments, valuations, goals, earmarks and authorization
+  checks (101 checks).
+- `f08b_adversarial.py` — cross-user, disabled-member, unconfirmed-account and
+  concurrent earmark/confirmation attacks as real database roles.
+- `f08b_privileges.py` — catalog audit replaying every migration as a
+  non-superuser owner, matching hosted Supabase.
 
 Run one at a time, for example `python supabase/tests/f02s_privileges.py`.
 Dependency: `psycopg2-binary` 2.9.13 (test-only, Python 3.14).

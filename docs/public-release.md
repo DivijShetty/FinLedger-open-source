@@ -56,7 +56,7 @@ Run from the snapshot directory before publishing:
 1. **No operational identifiers**
 
    ```bash
-   grep -rniE "<your-project-ref>|sb_publishable_[A-Za-z0-9_-]{10,}|sb_secret_" . \
+   grep -rniE "YOUR-PROJECT-REF|sb_publishable_[A-Za-z0-9_-]{10,}|sb_secret_" . \
      --exclude-dir=node_modules --exclude-dir=.git
    ```
 
