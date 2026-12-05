@@ -59,8 +59,8 @@ Still outstanding:
   `delete_my_account` function exist yet; base schema objects used by
   later migrations (`onboarding_completed_at`, `refund_of_id`,
   `account_balances`) are present.
-- Git: `main` is 12 commits ahead of `origin/main` and a fast-forward
-  (`origin/main` is an ancestor). No history rewrite involved.
+- Git: `main` is strictly ahead of `origin/main`; `origin/main` is an ancestor,
+  so the push is a fast-forward. No history rewrite involved.
 
 ## 3. Approval gate [owner]
 
