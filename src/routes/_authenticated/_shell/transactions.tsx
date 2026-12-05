@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, stripSearchParams } from "@tanstack/react-router";
 import {
   keepPreviousData,
   useMutation,
@@ -83,8 +83,10 @@ const searchSchema = z.object({
   txn: z.string().default(""),
 });
 
+type TransactionSearch = z.infer<typeof searchSchema>;
+
 export const Route = createFileRoute("/_authenticated/_shell/transactions")({
-  validateSearch: (search) =>
+  validateSearch: (search: Record<string, unknown>): TransactionSearch =>
     searchSchema.parse({
       page:
         typeof search["page"] === "number" && Number.isFinite(search["page"]) ? search["page"] : 1,
@@ -96,6 +98,21 @@ export const Route = createFileRoute("/_authenticated/_shell/transactions")({
         ]),
       ),
     }),
+  search: {
+    middlewares: [
+      stripSearchParams<TransactionSearch>({
+        page: 1,
+        tab: "all",
+        q: "",
+        from: "",
+        to: "",
+        account: "",
+        category: "",
+        type: "",
+        txn: "",
+      }),
+    ],
+  },
   head: () => ({
     meta: [
       { title: "Transactions · FinLedger" },

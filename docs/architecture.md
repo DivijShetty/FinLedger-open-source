@@ -213,7 +213,8 @@ production domain; authentication callbacks use `window.location.origin`.
 | `/planning` | authenticated | Budgets, loans, investments and goals tabs. |
 | `/budgets`, `/loans`, `/investments`, `/goals` | authenticated | Redirect to the matching `/planning` tab. |
 | `/recurring` | authenticated | Redirects to `/transactions?tab=rules`. |
-| `/reports` | authenticated | Reports and exports. |
+| `/analytics` | authenticated | Analytics and exports. |
+| `/reports` | authenticated | Redirects to `/analytics`. |
 | `/data` | authenticated | CSV/Excel/JSON export and CSV import; linked from Settings. |
 | `/settings` | authenticated | Profile, appearance, categories and data preferences. |
 

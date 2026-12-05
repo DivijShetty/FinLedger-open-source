@@ -157,7 +157,7 @@ function Dashboard() {
         <div className="rounded-xl border bg-card p-5">
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="font-medium">This month</h2>
-            <Link to="/reports" className="text-sm text-primary hover:underline">
+            <Link to="/analytics" className="text-sm text-primary hover:underline">
               Analytics
             </Link>
           </div>

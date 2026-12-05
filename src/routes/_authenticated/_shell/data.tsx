@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, stripSearchParams, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { PageHeader } from "@/components/app/PageHeader";
@@ -12,8 +12,13 @@ const searchSchema = z.object({
   tab: z.enum(["export", "import"]).default("export"),
 });
 
+type DataSearch = z.infer<typeof searchSchema>;
+
 export const Route = createFileRoute("/_authenticated/_shell/data")({
-  validateSearch: (search) => searchSchema.parse(search),
+  validateSearch: (search: Record<string, unknown>): DataSearch => searchSchema.parse(search),
+  search: {
+    middlewares: [stripSearchParams<DataSearch>({ tab: "export" })],
+  },
   head: () => ({
     meta: [
       { title: "Data · FinLedger" },

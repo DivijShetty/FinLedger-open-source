@@ -1,4 +1,4 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, stripSearchParams } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -32,8 +32,16 @@ const searchSchema = z.object({
   tab: z.string().optional(),
 });
 
+type PlanningSearch = z.infer<typeof searchSchema>;
+
 export const Route = createFileRoute("/_authenticated/_shell/planning")({
-  validateSearch: (search) => searchSchema.parse({ tab: search["tab"] }),
+  validateSearch: (search: Record<string, unknown>): PlanningSearch =>
+    searchSchema.parse({
+      tab: typeof search["tab"] === "string" && search["tab"] ? search["tab"] : undefined,
+    }),
+  search: {
+    middlewares: [stripSearchParams<PlanningSearch>({ tab: undefined })],
+  },
   beforeLoad: ({ search }) => {
     if (search.tab === "loans") throw redirect({ to: "/loans", replace: true });
     if (search.tab === "investments") throw redirect({ to: "/investments", replace: true });

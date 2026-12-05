@@ -18,7 +18,7 @@ export type NavItem = {
     | "/planning"
     | "/loans"
     | "/investments"
-    | "/reports"
+    | "/analytics"
     | "/settings";
   label: string;
   icon: LucideIcon;
@@ -31,7 +31,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/planning", label: "Planning", icon: PieChart },
   { to: "/loans", label: "Loans", icon: CreditCard },
   { to: "/investments", label: "Investments", icon: TrendingUp },
-  { to: "/reports", label: "Analytics", icon: BarChart3 },
+  { to: "/analytics", label: "Analytics", icon: BarChart3 },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 

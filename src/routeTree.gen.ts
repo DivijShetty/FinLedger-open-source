@@ -16,6 +16,7 @@ import { Route as RestrictedRouteImport } from './routes/restricted'
 import { Route as AuthenticatedShellRouteRouteImport } from './routes/_authenticated/_shell/route'
 import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated/onboarding'
 import { Route as AuthenticatedShellAccountsRouteImport } from './routes/_authenticated/_shell/accounts'
+import { Route as AuthenticatedShellAnalyticsRouteImport } from './routes/_authenticated/_shell/analytics'
 import { Route as AuthenticatedShellBudgetsRouteImport } from './routes/_authenticated/_shell/budgets'
 import { Route as AuthenticatedShellCategoriesRouteImport } from './routes/_authenticated/_shell/categories'
 import { Route as AuthenticatedShellDashboardRouteImport } from './routes/_authenticated/_shell/dashboard'
@@ -61,6 +62,12 @@ const AuthenticatedShellAccountsRoute =
   AuthenticatedShellAccountsRouteImport.update({
     id: '/accounts',
     path: '/accounts',
+    getParentRoute: () => AuthenticatedShellRouteRoute,
+  } as any)
+const AuthenticatedShellAnalyticsRoute =
+  AuthenticatedShellAnalyticsRouteImport.update({
+    id: '/analytics',
+    path: '/analytics',
     getParentRoute: () => AuthenticatedShellRouteRoute,
   } as any)
 const AuthenticatedShellBudgetsRoute =
@@ -139,6 +146,7 @@ export interface FileRoutesByFullPath {
   '/restricted': typeof RestrictedRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/accounts': typeof AuthenticatedShellAccountsRoute
+  '/analytics': typeof AuthenticatedShellAnalyticsRoute
   '/budgets': typeof AuthenticatedShellBudgetsRoute
   '/categories': typeof AuthenticatedShellCategoriesRoute
   '/dashboard': typeof AuthenticatedShellDashboardRoute
@@ -158,6 +166,7 @@ export interface FileRoutesByTo {
   '/restricted': typeof RestrictedRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/accounts': typeof AuthenticatedShellAccountsRoute
+  '/analytics': typeof AuthenticatedShellAnalyticsRoute
   '/budgets': typeof AuthenticatedShellBudgetsRoute
   '/categories': typeof AuthenticatedShellCategoriesRoute
   '/dashboard': typeof AuthenticatedShellDashboardRoute
@@ -180,6 +189,7 @@ export interface FileRoutesById {
   '/_authenticated/_shell': typeof AuthenticatedShellRouteRouteWithChildren
   '/_authenticated/onboarding': typeof AuthenticatedOnboardingRoute
   '/_authenticated/_shell/accounts': typeof AuthenticatedShellAccountsRoute
+  '/_authenticated/_shell/analytics': typeof AuthenticatedShellAnalyticsRoute
   '/_authenticated/_shell/budgets': typeof AuthenticatedShellBudgetsRoute
   '/_authenticated/_shell/categories': typeof AuthenticatedShellCategoriesRoute
   '/_authenticated/_shell/dashboard': typeof AuthenticatedShellDashboardRoute
@@ -201,6 +211,7 @@ export interface FileRouteTypes {
     | '/restricted'
     | '/onboarding'
     | '/accounts'
+    | '/analytics'
     | '/budgets'
     | '/categories'
     | '/dashboard'
@@ -220,6 +231,7 @@ export interface FileRouteTypes {
     | '/restricted'
     | '/onboarding'
     | '/accounts'
+    | '/analytics'
     | '/budgets'
     | '/categories'
     | '/dashboard'
@@ -241,6 +253,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_shell'
     | '/_authenticated/onboarding'
     | '/_authenticated/_shell/accounts'
+    | '/_authenticated/_shell/analytics'
     | '/_authenticated/_shell/budgets'
     | '/_authenticated/_shell/categories'
     | '/_authenticated/_shell/dashboard'
@@ -311,6 +324,13 @@ declare module '@tanstack/react-router' {
       path: '/accounts'
       fullPath: '/accounts'
       preLoaderRoute: typeof AuthenticatedShellAccountsRouteImport
+      parentRoute: typeof AuthenticatedShellRouteRoute
+    }
+    '/_authenticated/_shell/analytics': {
+      id: '/_authenticated/_shell/analytics'
+      path: '/analytics'
+      fullPath: '/analytics'
+      preLoaderRoute: typeof AuthenticatedShellAnalyticsRouteImport
       parentRoute: typeof AuthenticatedShellRouteRoute
     }
     '/_authenticated/_shell/budgets': {
@@ -402,6 +422,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedShellRouteRouteChildren {
   AuthenticatedShellAccountsRoute: typeof AuthenticatedShellAccountsRoute
+  AuthenticatedShellAnalyticsRoute: typeof AuthenticatedShellAnalyticsRoute
   AuthenticatedShellBudgetsRoute: typeof AuthenticatedShellBudgetsRoute
   AuthenticatedShellCategoriesRoute: typeof AuthenticatedShellCategoriesRoute
   AuthenticatedShellDashboardRoute: typeof AuthenticatedShellDashboardRoute
@@ -419,6 +440,7 @@ interface AuthenticatedShellRouteRouteChildren {
 const AuthenticatedShellRouteRouteChildren: AuthenticatedShellRouteRouteChildren =
   {
     AuthenticatedShellAccountsRoute: AuthenticatedShellAccountsRoute,
+    AuthenticatedShellAnalyticsRoute: AuthenticatedShellAnalyticsRoute,
     AuthenticatedShellBudgetsRoute: AuthenticatedShellBudgetsRoute,
     AuthenticatedShellCategoriesRoute: AuthenticatedShellCategoriesRoute,
     AuthenticatedShellDashboardRoute: AuthenticatedShellDashboardRoute,

@@ -1,8 +1,10 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, stripSearchParams, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { ACCESS_REASONS, type AccessReason } from "@/lib/access";
 import { Button } from "@/components/ui/button";
+
+type RestrictedSearch = { reason?: AccessReason | undefined };
 
 const COPY: Record<AccessReason, { title: string; body: string }> = {
   disabled: {
@@ -21,11 +23,14 @@ const COPY: Record<AccessReason, { title: string; body: string }> = {
 
 export const Route = createFileRoute("/restricted")({
   ssr: false,
-  validateSearch: (search: Record<string, unknown>): { reason?: AccessReason } => {
+  validateSearch: (search: Record<string, unknown>): RestrictedSearch => {
     const reason = search["reason"];
     return ACCESS_REASONS.includes(reason as AccessReason)
       ? { reason: reason as AccessReason }
       : {};
+  },
+  search: {
+    middlewares: [stripSearchParams<RestrictedSearch>({ reason: undefined })],
   },
   head: () => ({
     meta: [

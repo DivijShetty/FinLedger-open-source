@@ -77,6 +77,10 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 const DEFAULT_TITLE = "FinLedger — Personal Finance Manager";
+// Bump when icon bytes change: browsers and the service worker cache these
+// URLs indefinitely, so an unversioned path keeps serving the old favicon.
+const ICON_VERSION = "2";
+const icon = (path: string) => `${path}?v=${ICON_VERSION}`;
 const DEFAULT_DESCRIPTION =
   "Open-source personal finance management application. Track accounts, transactions and balances privately.";
 // Optional, environment-independent absolute origin for social cards. Unset
@@ -122,11 +126,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
-      { rel: "icon", href: "/favicon.ico", sizes: "16x16 32x32 48x48", type: "image/x-icon" },
-      { rel: "icon", href: "/favicon-32.png", sizes: "32x32", type: "image/png" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png", sizes: "180x180" },
-      { rel: "manifest", href: "/site.webmanifest" },
+      { rel: "icon", href: icon("/favicon.svg"), type: "image/svg+xml" },
+      {
+        rel: "icon",
+        href: icon("/favicon.ico"),
+        sizes: "16x16 32x32 48x48",
+        type: "image/x-icon",
+      },
+      { rel: "icon", href: icon("/favicon-32.png"), sizes: "32x32", type: "image/png" },
+      { rel: "apple-touch-icon", href: icon("/apple-touch-icon.png"), sizes: "180x180" },
+      { rel: "manifest", href: icon("/site.webmanifest") },
     ],
   }),
   shellComponent: RootShell,

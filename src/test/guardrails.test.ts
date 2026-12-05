@@ -78,7 +78,8 @@ describe("branding and metadata guardrails", () => {
       icons: { src: string }[];
     };
     for (const icon of manifest.icons) {
-      expect(statSync(path.join(PUBLIC, icon.src.replace(/^\//, ""))).size).toBeGreaterThan(0);
+      const file = icon.src.replace(/\?.*$/, "").replace(/^\//, "");
+      expect(statSync(path.join(PUBLIC, file)).size).toBeGreaterThan(0);
     }
   });
 
