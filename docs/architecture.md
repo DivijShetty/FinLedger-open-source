@@ -166,8 +166,11 @@ warnings and never block authentication itself.
 - Consequences to state plainly in any privacy claim:
   - RLS protects one **application user** from another application user.
   - RLS does not protect anyone from the **project owner/operator**.
-  - Backup, PITR and platform logs may retain deleted data for the retention
-    window configured by the provider.
+  - Encrypted daily backups (01:00 IST, private Cloudflare R2; daily 8-day,
+    weekly 35-day, monthly 100-day retention, 91-day checkpoints) and platform
+    logs may retain deleted data until their retention expires. Recovery is
+    manual, restore verification is pending, and no continuous PITR is
+    configured.
 - Account deletion and data-removal design is covered in
   `docs/privacy-and-deletion.md`.
 

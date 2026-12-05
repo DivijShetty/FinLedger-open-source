@@ -111,10 +111,14 @@ credentials.
 
 ## 5. Backup and retention caveats
 
-- Platform backups and point-in-time recovery retain copies of deleted rows for
-  the configured retention window. Deletion in the live database does not erase
-  those copies; only provider-side retention expiry or a provider-supported
-  purge does.
+- Encrypted database backups run automatically every day at 01:00 IST and are
+  stored in a private Cloudflare R2 bucket. Daily backups expire after 8 days,
+  weekly backups after 35 days, monthly backups after 100 days, and protected
+  checkpoints after 91 days from creation.
+- Deletion in the live database does not erase copies already held in
+  encrypted backups; those copies remain until their retention period expires.
+- Recovery is manual. Restore verification is currently pending, and
+  continuous point-in-time recovery is not configured.
 - Request logs, gateway logs and auth logs may also retain identifiers for
   their own retention windows.
 - Because there is no E2E encryption, backups are readable by the operator too.

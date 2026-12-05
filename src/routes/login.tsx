@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { Landmark, ShieldCheck } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -88,7 +88,10 @@ function LoginPage() {
           <span className="text-lg font-semibold">FinLedger</span>
         </div>
         <h1 className="text-xl font-semibold">Sign in</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Your private personal finance ledger.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          FinLedger tracks accounts, spending, budgets, loans and investments in one private ledger.
+          Google is used only to confirm who you are.
+        </p>
         <Button className="mt-6 h-11 w-full" onClick={signIn} disabled={busy}>
           {busy ? "Opening Google…" : "Continue with Google"}
         </Button>
@@ -134,6 +137,15 @@ function LoginPage() {
         <p className="mt-6 flex items-start gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" />
           Google is used only to confirm who you are. FinLedger never reads your Gmail.
+        </p>
+        <p className="mt-4 text-xs text-muted-foreground">
+          <Link to="/privacy" className="underline underline-offset-2">
+            Privacy policy
+          </Link>
+          <span aria-hidden="true"> · </span>
+          <Link to="/terms" className="underline underline-offset-2">
+            Terms of use
+          </Link>
         </p>
       </div>
     </main>
