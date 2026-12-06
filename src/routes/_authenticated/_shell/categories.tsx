@@ -116,7 +116,7 @@ function CategoriesPage() {
             <h2 className="mb-3 text-sm font-medium text-muted-foreground">
               {k === "expense" ? "Expense" : "Income"}
             </h2>
-            <ul className="divide-y rounded-xl border bg-card">
+            <ul className="divide-y rounded-lg border bg-card">
               {(data as Cat[])
                 .filter((c) => c.kind === k)
                 .map((c) => (

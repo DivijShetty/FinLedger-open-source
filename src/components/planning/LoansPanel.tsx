@@ -80,29 +80,31 @@ export function LoansPanel({ userId, tz }: { userId: string; tz: string }) {
       </div>
 
       {loans.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-8 text-center">
+        <div className="rounded-lg border border-dashed p-8 text-center">
           <p className="text-sm font-medium">No loans yet</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
             Add the outstanding balance, interest rate and monthly payment. Then record each payment
             to keep the balance up to date.
           </p>
-          <Button className="mt-3" onClick={() => setAdding(true)}>
+          <Button className="mt-3" variant="outline" onClick={() => setAdding(true)}>
             <Plus className="size-4" /> Add your first loan
           </Button>
         </div>
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-3" aria-label="Loan summary">
-            <div className="rounded-xl border bg-card p-4">
+            <div className="rounded-lg border bg-card p-4">
               <p className="text-sm text-muted-foreground">Total owed</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">{formatPaise(totalOwed)}</p>
+              <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
+                {formatPaise(totalOwed)}
+              </p>
               <p className="mt-1 text-xs text-muted-foreground">
                 Across {open.length} open {open.length === 1 ? "loan" : "loans"}
               </p>
             </div>
-            <div className="rounded-xl border bg-card p-4">
+            <div className="rounded-lg border bg-card p-4">
               <p className="text-sm text-muted-foreground">Payments to review</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">
+              <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
                 {formatPaise(pendingPaise)}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -113,7 +115,7 @@ export function LoansPanel({ userId, tz }: { userId: string; tz: string }) {
                     } need the principal/interest split`}
               </p>
             </div>
-            <div className="rounded-xl border bg-card p-4">
+            <div className="rounded-lg border bg-card p-4">
               <p className="text-sm text-muted-foreground">Next installment</p>
               <p className="mt-1 text-lg font-semibold tabular-nums">
                 {nextLoanUpcoming
@@ -131,7 +133,7 @@ export function LoansPanel({ userId, tz }: { userId: string; tz: string }) {
             </div>
           </div>
 
-          <ul className="mt-6 divide-y rounded-xl border bg-card" aria-label="Loans">
+          <ul className="mt-6 divide-y rounded-lg border bg-card" aria-label="Loans">
             {ordered.map((loan) => {
               const next = nextDateFor(loan, upcoming);
               const owed = owedFor(loan);

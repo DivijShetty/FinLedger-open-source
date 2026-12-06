@@ -51,7 +51,7 @@ import {
 import { todayISO } from "@/lib/dates";
 import { EntryValidationError, errorMessage, isDefinitiveError } from "@/lib/ledger";
 import { activeCurrency, formatPaise, parseRupeesToPaise } from "@/lib/money";
-import { LEDGER_KEYS, balancesQuery } from "@/lib/queries";
+import { balancesQuery, invalidateLedger } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/_shell/accounts")({
@@ -128,7 +128,12 @@ function AccountsPage() {
           </Button>
         }
       />
-      <AccountList rows={active} onEdit={setEditing} onArchive={requestArchive} />
+      <AccountList
+        rows={active}
+        onEdit={setEditing}
+        onArchive={requestArchive}
+        onAdd={() => setAdding(true)}
+      />
       {rows.some((r) => r.type === "investment") && (
         <p className="mt-3 text-xs text-muted-foreground">
           Investment accounts are managed with their holdings on the Investments page.
@@ -183,20 +188,27 @@ function AccountList({
   onEdit,
   onArchive,
   onRestore,
+  onAdd,
 }: {
   rows: Acc[];
   onEdit: (a: Acc) => void;
   onArchive?: (a: Acc) => void;
   onRestore?: (a: Acc) => void;
+  onAdd?: () => void;
 }) {
   if (rows.length === 0)
     return (
-      <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
-        No accounts yet.
-      </p>
+      <div className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
+        <p>No accounts yet. Add a bank account, card, cash or wallet to start recording.</p>
+        {onAdd && (
+          <Button variant="outline" size="sm" className="mt-3" onClick={onAdd}>
+            <Plus className="size-4" /> Add account
+          </Button>
+        )}
+      </div>
     );
   return (
-    <ul className="divide-y rounded-xl border bg-card">
+    <ul className="divide-y rounded-lg border bg-card">
       {rows.map((a) => {
         const Icon = accountIcon(a.icon, a.type);
         return (
@@ -366,7 +378,7 @@ function AddAccountDialog({
     },
     onSuccess: () => {
       renew();
-      LEDGER_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      invalidateLedger(qc);
       toast.success("Account added");
       setName("");
       setOpening("");
@@ -502,6 +514,9 @@ function AddAccountDialog({
             </p>
           )}
           <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
             <Button type="submit" disabled={save.isPending}>
               {save.isPending && <Loader2 className="size-4 animate-spin" />}{" "}
               {uncertain ? "Retry submission" : "Add account"}
@@ -603,6 +618,9 @@ function EditAccountDialog({ account, onClose }: { account: Acc; onClose: () => 
             </p>
           )}
           <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
             <Button type="submit" disabled={save.isPending}>
               Save
             </Button>

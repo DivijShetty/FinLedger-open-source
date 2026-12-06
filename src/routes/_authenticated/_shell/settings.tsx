@@ -125,6 +125,8 @@ function SearchPicker({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const boxRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -144,8 +146,15 @@ function SearchPicker({
   const selected = options.find((o) => o.value === value);
 
   return (
-    <div ref={boxRef} className="relative">
+    <div
+      ref={boxRef}
+      className="relative"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
+      }}
+    >
       <button
+        ref={triggerRef}
         type="button"
         disabled={disabled}
         aria-haspopup="listbox"
@@ -170,8 +179,12 @@ function SearchPicker({
               if (e.key === "Enter" && matches[0]) {
                 onChange(matches[0].value);
                 setOpen(false);
+              } else if (e.key === "ArrowDown") {
+                e.preventDefault();
+                listRef.current?.querySelector<HTMLElement>("[role=option]")?.focus();
               } else if (e.key === "Escape") {
                 setOpen(false);
+                triggerRef.current?.focus();
               }
             }}
             placeholder={searchPlaceholder}
@@ -179,18 +192,45 @@ function SearchPicker({
             spellCheck={false}
             className="h-9 w-full border-b bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground"
           />
-          <div role="listbox" className="max-h-60 overflow-y-auto p-1">
+          <div
+            ref={listRef}
+            role="listbox"
+            aria-label={ariaLabel}
+            className="max-h-60 overflow-y-auto p-1"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                setOpen(false);
+                triggerRef.current?.focus();
+                return;
+              }
+              if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+              e.preventDefault();
+              const items = Array.from(
+                e.currentTarget.querySelectorAll<HTMLElement>("[role=option]"),
+              );
+              const i = items.indexOf(document.activeElement as HTMLElement);
+              if (i === -1) {
+                items[0]?.focus();
+                return;
+              }
+              const step = e.key === "ArrowDown" ? 1 : -1;
+              items[(i + step + items.length) % items.length]?.focus();
+            }}
+          >
             {matches.map((option) => (
               <button
                 key={option.value}
                 type="button"
                 role="option"
                 aria-selected={option.value === value}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   onChange(option.value);
                   setOpen(false);
+                  triggerRef.current?.focus();
                 }}
-                className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:outline-none"
               >
                 <Check
                   className={
@@ -355,7 +395,7 @@ function SettingsPage() {
     <>
       <PageHeader title="Settings" />
       <div className="space-y-6">
-        <section className="rounded-xl border bg-card p-5">
+        <section className="rounded-lg border bg-card p-4">
           <h2 className="font-medium">Profile</h2>
           <p className="mt-1 text-sm text-muted-foreground">{user.email}</p>
           <form
@@ -380,7 +420,7 @@ function SettingsPage() {
           </form>
         </section>
 
-        <section className="rounded-xl border bg-card p-5">
+        <section className="rounded-lg border bg-card p-4">
           <h2 className="font-medium">Regional preferences</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Used for dates, times, monthly totals and reminders.
@@ -500,7 +540,7 @@ function SettingsPage() {
           </div>
         </section>
 
-        <section className="rounded-xl border bg-card p-5">
+        <section className="rounded-lg border bg-card p-4">
           <h2 className="font-medium">Appearance</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
@@ -573,7 +613,7 @@ function SettingsPage() {
           )}
         </section>
 
-        <section className="rounded-xl border bg-card p-5">
+        <section className="rounded-lg border bg-card p-4">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="font-medium">Categories</h2>
@@ -587,7 +627,7 @@ function SettingsPage() {
           </div>
         </section>
 
-        <section className="rounded-xl border bg-card p-5">
+        <section className="rounded-lg border bg-card p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="font-medium">Data import/export</h2>
@@ -611,7 +651,7 @@ function SettingsPage() {
           </div>
         </section>
 
-        <section className="rounded-xl border bg-card p-5">
+        <section className="rounded-lg border bg-card p-4">
           <h2 className="font-medium">Account management</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Only the owner email configured by the administrator in Supabase can use this app. Every

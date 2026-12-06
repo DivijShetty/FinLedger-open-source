@@ -28,6 +28,7 @@ import {
   balancesQuery,
   earmarkableQuery,
   goalAllocationsQuery,
+  invalidateLedger,
   investmentsQuery,
   savingsGoalsQuery,
   type GoalAllocationRow,
@@ -35,7 +36,6 @@ import {
 } from "@/lib/queries";
 import { supabase } from "@/lib/supabase";
 import { AllocateDialog, AddGoalDialog, EditGoalDialog } from "./GoalForms";
-import { invalidatePlanning } from "./loanUi";
 
 type AccountInfo = {
   account_id: string;
@@ -88,7 +88,7 @@ function GoalCard({
   const done = d.progressPct >= 100;
 
   return (
-    <li className="rounded-xl border bg-card p-4">
+    <li className="rounded-lg border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2 font-medium">
@@ -273,7 +273,7 @@ export function GoalsPanel({ userId, tz }: { userId: string; tz: string }) {
       if (error) throw error;
     },
     onSuccess: (_d, v) => {
-      invalidatePlanning(qc);
+      invalidateLedger(qc);
       toast.success(`Goal ${GOAL_STATUS_LABELS[v.status]?.toLowerCase() ?? "updated"}`);
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -285,7 +285,7 @@ export function GoalsPanel({ userId, tz }: { userId: string; tz: string }) {
       if (error) throw error;
     },
     onSuccess: () => {
-      invalidatePlanning(qc);
+      invalidateLedger(qc);
       toast.success("Earmark removed");
       setDeleting(null);
     },
@@ -304,7 +304,7 @@ export function GoalsPanel({ userId, tz }: { userId: string; tz: string }) {
       </div>
 
       {goals.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-6 text-center">
+        <div className="rounded-lg border border-dashed p-6 text-center">
           <p className="text-sm font-medium">No savings goals yet</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
             Create a goal for an emergency fund, a purchase or a loan payoff, then earmark part of
@@ -314,7 +314,7 @@ export function GoalsPanel({ userId, tz }: { userId: string; tz: string }) {
       ) : (
         <>
           <div
-            className="mb-4 flex flex-wrap items-baseline gap-x-6 gap-y-1 rounded-xl border bg-card px-4 py-3 text-sm"
+            className="mb-4 flex flex-wrap items-baseline gap-x-6 gap-y-1 rounded-lg border bg-card px-4 py-3 text-sm"
             aria-label="Goal summary"
           >
             <p>
@@ -413,6 +413,7 @@ export function GoalsPanel({ userId, tz }: { userId: string; tz: string }) {
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleteAllocation.isPending}>Cancel</AlertDialogCancel>
             <AlertDialogAction
+              variant="destructive"
               onClick={(e) => {
                 e.preventDefault();
                 if (deleting) deleteAllocation.mutate(deleting);

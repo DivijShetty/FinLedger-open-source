@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { daysBetween } from "@/lib/dates";
 import {
   accrueInterestPaise,
   allocationParts,
   budgetProgress,
-  daysBetween,
   estimateRangeInterestPaise,
   owedFromBalance,
   periodInterestPaise,

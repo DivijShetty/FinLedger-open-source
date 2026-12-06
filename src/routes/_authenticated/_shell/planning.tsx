@@ -206,7 +206,7 @@ function PlanningPage() {
 
       <section aria-label="Monthly plan">
         <h2 className="mb-3 text-sm font-medium text-muted-foreground">Monthly plan</h2>
-        <div className="rounded-xl border bg-card">
+        <div className="rounded-lg border bg-card">
           <div className="border-b px-4 py-2.5">
             <p className="text-sm font-medium">{formatMonth(month, tz)}</p>
             <p className="text-xs text-muted-foreground">

@@ -36,14 +36,19 @@ import {
   projectRepayments,
   verifiedDifferencePaise,
 } from "@/lib/loans";
-import type { LoanRepaymentRow, LoanRow, RecurrenceRule, RecurringUpcoming } from "@/lib/queries";
+import {
+  invalidateLedger,
+  type LoanRepaymentRow,
+  type LoanRow,
+  type RecurrenceRule,
+  type RecurringUpcoming,
+} from "@/lib/queries";
 import {
   AllocateDialog,
   RecordRepaymentDialog,
   ScheduleDialog,
   VerifiedBalanceDialog,
 } from "./LoanForms";
-import { invalidatePlanning } from "./loanUi";
 import { cn } from "@/lib/utils";
 
 type AccountInfo = {
@@ -142,7 +147,7 @@ export function LoanSheet({
       if (error) throw error;
     },
     onSuccess: (_d, status) => {
-      invalidatePlanning(qc);
+      invalidateLedger(qc);
       toast.success(
         status === "paused"
           ? "Schedule paused"
@@ -178,7 +183,7 @@ export function LoanSheet({
       if (error) throw error;
     },
     onSuccess: (_d, action) => {
-      invalidatePlanning(qc);
+      invalidateLedger(qc);
       toast.success(action === "close" ? "Loan closed" : "Loan reopened");
       setClosing(false);
       if (action === "close") onClose();
@@ -205,9 +210,11 @@ export function LoanSheet({
           </SheetHeader>
 
           <div className="mt-5 space-y-6 pb-8">
-            <section aria-label="Outstanding balance" className="rounded-xl border bg-card p-4">
+            <section aria-label="Outstanding balance" className="rounded-lg border bg-card p-4">
               <p className="text-sm text-muted-foreground">Outstanding balance</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">{formatPaise(owed)}</p>
+              <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
+                {formatPaise(owed)}
+              </p>
               {pendingPaise > 0 && (
                 <p className="mt-2 rounded-lg bg-muted/50 px-2 py-1.5 text-xs text-muted-foreground">
                   {formatPaise(pendingPaise)} of recorded payments still need their principal and
@@ -274,7 +281,7 @@ export function LoanSheet({
 
             <section aria-label="Loan terms">
               <h3 className="mb-2 text-sm font-medium text-muted-foreground">Terms</h3>
-              <dl className="grid grid-cols-2 gap-3 rounded-xl border bg-card p-4 sm:grid-cols-3">
+              <dl className="grid grid-cols-2 gap-3 rounded-lg border bg-card p-4 sm:grid-cols-3">
                 <Term
                   label="Rate"
                   value={
@@ -338,7 +345,7 @@ export function LoanSheet({
                 {moratoriumInterest !== null && (
                   <section
                     aria-label="Moratorium estimate"
-                    className="rounded-xl border bg-card p-4"
+                    className="rounded-lg border bg-card p-4"
                   >
                     <p className="text-sm font-medium">Moratorium interest estimate</p>
                     <p className="mt-1 text-lg font-semibold tabular-nums">
@@ -394,7 +401,7 @@ export function LoanSheet({
                     )}
                   </div>
                   {rule ? (
-                    <div className="rounded-xl border bg-card p-4 text-sm">
+                    <div className="rounded-lg border bg-card p-4 text-sm">
                       <p className="font-medium">
                         {rule.amount_paise === null
                           ? "Variable amount"
@@ -440,7 +447,7 @@ export function LoanSheet({
                       </p>
                     </div>
                   ) : (
-                    <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+                    <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
                       {loan.status === "closed"
                         ? "This loan is closed."
                         : "No repayment schedule. Add one to see upcoming installments and confirm each payment."}
@@ -451,7 +458,7 @@ export function LoanSheet({
                 {projection && (
                   <section
                     aria-label="Repayment estimate"
-                    className="rounded-xl border bg-card p-4"
+                    className="rounded-lg border bg-card p-4"
                   >
                     <p className="text-sm font-medium">Repayment estimate</p>
                     {projection.stalled ? (
@@ -486,11 +493,11 @@ export function LoanSheet({
                 </span>
               </div>
               {loanRepayments.length === 0 ? (
-                <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+                <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
                   No repayments recorded yet.
                 </p>
               ) : (
-                <ul className="divide-y rounded-xl border bg-card">
+                <ul className="divide-y rounded-lg border bg-card">
                   {loanRepayments.map((r) => (
                     <li key={r.id} className="px-4 py-3">
                       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
@@ -586,6 +593,7 @@ export function LoanSheet({
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
+              variant="destructive"
               disabled={setScheduleStatus.isPending}
               onClick={(e) => {
                 e.preventDefault();
@@ -615,6 +623,7 @@ export function LoanSheet({
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
+              variant="destructive"
               disabled={setLoanStatus.isPending}
               onClick={(e) => {
                 e.preventDefault();

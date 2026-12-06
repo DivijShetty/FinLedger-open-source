@@ -34,10 +34,14 @@ import {
   type Valuation,
 } from "@/lib/investments";
 import { frequencyLabel } from "@/lib/recurrence";
-import type { InvestmentOperationRow, RecurrenceRule, RecurringUpcoming } from "@/lib/queries";
+import {
+  invalidateLedger,
+  type InvestmentOperationRow,
+  type RecurrenceRule,
+  type RecurringUpcoming,
+} from "@/lib/queries";
 import { supabase } from "@/lib/supabase";
 import { OperationDialog, SipDialog, UnitsDialog, ValuationDialog } from "./InvestmentForms";
-import { invalidatePlanning } from "./loanUi";
 
 type Mode = "contribute" | "redeem" | "value" | "sip" | null;
 
@@ -113,7 +117,7 @@ export function InvestmentSheet({
     },
     onSuccess: () => {
       renew();
-      invalidatePlanning(qc);
+      invalidateLedger(qc);
       toast.success("Investment entry voided");
       setVoiding(null);
     },
@@ -132,7 +136,7 @@ export function InvestmentSheet({
       if (error) throw error;
     },
     onSuccess: (_d, target) => {
-      invalidatePlanning(qc);
+      invalidateLedger(qc);
       toast.success(
         target === "closed"
           ? "Holding closed"
@@ -155,7 +159,7 @@ export function InvestmentSheet({
       if (error) throw error;
     },
     onSuccess: () => {
-      invalidatePlanning(qc);
+      invalidateLedger(qc);
       toast.success("SIP schedule ended");
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -277,7 +281,7 @@ export function InvestmentSheet({
         )}
 
         {rule && (
-          <section className="mt-6 rounded-xl border p-4" aria-label="SIP schedule">
+          <section className="mt-6 rounded-lg border p-4" aria-label="SIP schedule">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-sm font-medium">SIP · {frequencyLabel(rule.frequency)}</p>
@@ -336,7 +340,7 @@ export function InvestmentSheet({
               No movements yet. Record a contribution when money goes in.
             </p>
           ) : (
-            <ul className="divide-y rounded-xl border">
+            <ul className="divide-y rounded-lg border">
               {holdingOps.map((op) => {
                 const voided = op.status === "void";
                 const missingUnits = op.kind === "contribution" && op.units === null && !voided;
@@ -408,7 +412,7 @@ export function InvestmentSheet({
               No value recorded. Change is not estimated — record what it is worth when you know.
             </p>
           ) : (
-            <ul className="divide-y rounded-xl border">
+            <ul className="divide-y rounded-lg border">
               {holdingValuations.slice(0, 12).map((v) => (
                 <li key={v.id} className="flex items-center justify-between gap-2 px-3 py-2">
                   <div className="min-w-0">
@@ -471,6 +475,7 @@ export function InvestmentSheet({
             <AlertDialogFooter>
               <AlertDialogCancel disabled={voidOp.isPending}>Cancel</AlertDialogCancel>
               <AlertDialogAction
+                variant="destructive"
                 onClick={(e) => {
                   e.preventDefault();
                   if (voiding) voidOp.mutate(voiding);

@@ -56,7 +56,7 @@ function Card({
   note?: ReactNode;
 }) {
   return (
-    <div className="rounded-xl border bg-card p-4">
+    <div className="rounded-lg border bg-card p-4">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
         <span className="text-xs text-muted-foreground">{aside}</span>

@@ -7,6 +7,8 @@ import {
   APP_TIMEZONE,
   formatDate,
   formatMonth,
+  addDaysISO,
+  pad2,
   periodRange,
   shiftMonth,
   zonedParts,
@@ -27,19 +29,13 @@ export const REPORT_PRESETS: { value: ReportPreset; label: string }[] = [
 
 export const UNCATEGORISED = "__none__";
 
-const pad2 = (n: number) => String(n).padStart(2, "0");
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-export function isISODate(value: string | undefined): value is string {
+function isISODate(value: string | undefined): value is string {
   if (!value || !ISO_DATE.test(value)) return false;
   const [y, m, d] = value.split("-").map(Number);
   const at = new Date(Date.UTC(y ?? 0, (m ?? 1) - 1, d ?? 1));
   return at.getUTCFullYear() === y && at.getUTCMonth() === (m ?? 1) - 1 && at.getUTCDate() === d;
-}
-
-function addDaysISO(date: string, days: number): string {
-  const [y, m, d] = date.split("-").map(Number);
-  return new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + days)).toISOString().slice(0, 10);
 }
 
 export type ReportRange = {
@@ -134,7 +130,7 @@ export type ReportTxn = {
 
 export type ReportFilter = { accountId: string; categoryId: string };
 
-export const EMPTY_FILTER: ReportFilter = { accountId: "", categoryId: "" };
+const EMPTY_FILTER: ReportFilter = { accountId: "", categoryId: "" };
 
 export function matchesFilter(t: ReportTxn, filter: ReportFilter): boolean {
   if (filter.categoryId === UNCATEGORISED && t.category_id !== null) return false;

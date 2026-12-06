@@ -52,11 +52,11 @@ import { useLedgerSheet } from "@/components/ledger/LedgerSheetContext";
 import { RulesList, UpcomingList } from "@/components/ledger/RecurrenceViews";
 import { supabase } from "@/lib/supabase";
 import { useRequestId } from "@/hooks/use-request-id";
-import { APP_TIMEZONE, formatDate, formatTime, todayISO } from "@/lib/dates";
+import { APP_TIMEZONE, addDaysISO, formatDate, formatTime, pad2, todayISO } from "@/lib/dates";
 import { displayAmount, errorMessage, isDefinitiveError, refundRemaining } from "@/lib/ledger";
 import { formatPaise } from "@/lib/money";
 import {
-  LEDGER_KEYS,
+  invalidateLedger,
   PAGE_SIZE,
   auditQuery,
   balancesQuery,
@@ -186,13 +186,6 @@ const PERIODS: { value: Period; label: string }[] = [
   { value: "this-year", label: "This year" },
 ];
 
-const pad2 = (n: number) => String(n).padStart(2, "0");
-
-function addDays(iso: string, days: number): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y!, m! - 1, d! + days)).toISOString().slice(0, 10);
-}
-
 function periodRange(p: Exclude<Period, "all">, today: string): { from: string; to: string } {
   const [y, m] = today.split("-").map(Number) as [number, number];
   switch (p) {
@@ -205,7 +198,7 @@ function periodRange(p: Exclude<Period, "all">, today: string): { from: string; 
       return { from: `${ly}-${pad2(lm)}-01`, to: `${ly}-${pad2(lm)}-${pad2(lastDay)}` };
     }
     case "30d":
-      return { from: addDays(today, -29), to: today };
+      return { from: addDaysISO(today, -29), to: today };
     case "this-year":
       return { from: `${y}-01-01`, to: today };
   }
@@ -250,6 +243,24 @@ function TransactionsPage() {
 
   const set = (patch: Partial<typeof search>) =>
     navigate({ to: ".", search: (p) => ({ ...p, ...patch, page: patch.page ?? 1 }) });
+  const clearFilters = () => {
+    setQ("");
+    navigate({
+      to: ".",
+      search: {
+        page: 1,
+        sort: "recent",
+        tab: search.tab,
+        q: "",
+        from: "",
+        to: "",
+        account: "",
+        category: "",
+        type: "",
+        txn: "",
+      },
+    });
+  };
   const filterCount = [search.from, search.to, search.account, search.category, search.type].filter(
     Boolean,
   ).length;
@@ -278,16 +289,15 @@ function TransactionsPage() {
       />
 
       <div
-        className="mb-4 flex gap-1 rounded-lg border bg-card p-1"
-        role="tablist"
+        className="mb-4 flex gap-1 rounded-lg bg-muted p-1"
+        role="group"
         aria-label="Transactions view"
       >
         {TABS.map((t) => (
           <button
             key={t.value}
             type="button"
-            role="tab"
-            aria-selected={tab === t.value}
+            aria-pressed={tab === t.value}
             onClick={() => {
               if (tab !== t.value)
                 navigate({ to: ".", search: (p) => ({ ...p, tab: t.value, page: 1 }) });
@@ -295,8 +305,8 @@ function TransactionsPage() {
             className={cn(
               "flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
               tab === t.value
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-muted",
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             {t.label}
@@ -328,7 +338,7 @@ function TransactionsPage() {
                     key={p.value}
                     type="button"
                     size="sm"
-                    variant={activePeriod === p.value ? "default" : "outline"}
+                    variant={activePeriod === p.value ? "secondary" : "outline"}
                     aria-pressed={activePeriod === p.value}
                     onClick={() =>
                       p.value === "all"
@@ -363,28 +373,7 @@ function TransactionsPage() {
                 Filters{filterCount > 0 ? ` (${filterCount})` : ""}
               </Button>
               {hasFilters && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setQ("");
-                    navigate({
-                      to: ".",
-                      search: {
-                        page: 1,
-                        sort: "recent",
-                        tab: search.tab,
-                        q: "",
-                        from: "",
-                        to: "",
-                        account: "",
-                        category: "",
-                        type: "",
-                        txn: "",
-                      },
-                    });
-                  }}
-                >
+                <Button variant="ghost" size="sm" onClick={clearFilters}>
                   <X className="size-4" /> Clear
                 </Button>
               )}
@@ -454,20 +443,37 @@ function TransactionsPage() {
               <Loader2 className="size-6 animate-spin text-muted-foreground" aria-label="Loading" />
             </div>
           ) : isError ? (
-            <div className="rounded-xl border p-6 text-sm">
-              Couldn't load transactions.{" "}
-              <Button variant="link" onClick={() => refetch()}>
+            <div className="rounded-lg border p-6 text-sm">
+              <p>Unable to load transactions. Check your connection and try again.</p>
+              <Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>
                 Try again
               </Button>
             </div>
           ) : !data || data.rows.length === 0 ? (
-            <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
-              {hasFilters
-                ? "No transactions match these filters."
-                : "No transactions yet. Use Add to record one."}
-            </p>
+            <div className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
+              {hasFilters ? (
+                <>
+                  <p>No transactions match these filters.</p>
+                  <Button variant="outline" size="sm" className="mt-3" onClick={clearFilters}>
+                    Clear filters
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <p>No transactions yet. Recorded expenses and income appear here.</p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-3"
+                    onClick={() => openQuickAdd()}
+                  >
+                    <Plus className="size-4" /> Add transaction
+                  </Button>
+                </>
+              )}
+            </div>
           ) : (
-            <ul className={cn("divide-y rounded-xl border bg-card", isFetching && "opacity-70")}>
+            <ul className={cn("divide-y rounded-lg border bg-card", isFetching && "opacity-70")}>
               {data.rows.map((t) => (
                 <TxnListItem
                   key={t.id}
@@ -649,7 +655,7 @@ function TxnDetailSheet({
     onSuccess: () => {
       renew();
       setConfirm(false);
-      LEDGER_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      invalidateLedger(qc);
       toast.success("Transaction voided");
     },
     onError: (e) => {
@@ -682,7 +688,7 @@ function TxnDetailSheet({
             <div>
               <p
                 className={cn(
-                  "text-3xl font-semibold tabular-nums",
+                  "text-3xl font-semibold tracking-tight tabular-nums",
                   t.status === "void" && "text-muted-foreground line-through",
                 )}
               >
@@ -844,6 +850,7 @@ function TxnDetailSheet({
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
               <AlertDialogAction
+                variant="destructive"
                 onClick={(e) => {
                   e.preventDefault();
                   if (!voidTxn.isPending) voidTxn.mutate();

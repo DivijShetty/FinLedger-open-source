@@ -1,5 +1,7 @@
 // All money is integer paise (2 decimal places). Never use floats for stored amounts.
 
+import { EntryValidationError } from "@/lib/ledger";
+
 export const DEFAULT_CURRENCY = "INR";
 
 /**
@@ -129,6 +131,27 @@ export function parseRupeesToPaise(input: string): number | null {
   const whole = m[1] ?? "0";
   const frac = (m[2] ?? "").padEnd(2, "0");
   return Number(whole) * 100 + Number(frac);
+}
+
+/** Optional amount field: blank means "no amount", anything else must parse. */
+export function optionalPaise(input: string, label: string): number | null {
+  const trimmed = input.trim();
+  if (trimmed === "") return null;
+  const paise = parseRupeesToPaise(trimmed);
+  if (paise === null || paise < 0) {
+    throw new EntryValidationError(`Enter ${label} as a number with up to 2 decimals`);
+  }
+  return paise;
+}
+
+/** Integer paise as an editable rupee string ("150050" → "1500.50", whole rupees stay bare); "" for null. */
+export function paiseToInput(paise: number | null): string {
+  if (paise === null) return "";
+  const abs = Math.abs(Math.trunc(paise));
+  const rupees = Math.floor(abs / 100);
+  const fraction = abs % 100;
+  const text = fraction === 0 ? String(rupees) : `${rupees}.${String(fraction).padStart(2, "0")}`;
+  return paise < 0 ? `-${text}` : text;
 }
 
 export type BalanceRow = {

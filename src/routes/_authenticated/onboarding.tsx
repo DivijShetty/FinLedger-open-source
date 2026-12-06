@@ -124,7 +124,7 @@ function Onboarding() {
       </p>
 
       {step === 1 && (
-        <section className="mt-8 rounded-xl border bg-card p-5">
+        <section className="mt-8 rounded-lg border bg-card p-4">
           <Label htmlFor="ob-name">What should we call you?</Label>
           <Input
             id="ob-name"
@@ -151,7 +151,7 @@ function Onboarding() {
             return (
               <div
                 key={d.key}
-                className="rounded-xl border bg-card p-4"
+                className="rounded-lg border bg-card p-4"
                 data-testid="account-draft"
               >
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -267,7 +267,7 @@ function Onboarding() {
 
       {step === 3 && (
         <section className="mt-8 space-y-4">
-          <ul className="divide-y rounded-xl border bg-card">
+          <ul className="divide-y rounded-lg border bg-card">
             {drafts.map((d) => {
               const p = openingBalanceToLedger(d.type, parseRupeesToPaise(d.amount || "0") ?? 0);
               return (
@@ -285,7 +285,7 @@ function Onboarding() {
               );
             })}
           </ul>
-          <label className="flex items-start gap-3 rounded-xl border p-4 text-sm">
+          <label className="flex items-start gap-3 rounded-lg border p-4 text-sm">
             <Checkbox
               checked={confirmed}
               onCheckedChange={(v) => setConfirmed(v === true)}

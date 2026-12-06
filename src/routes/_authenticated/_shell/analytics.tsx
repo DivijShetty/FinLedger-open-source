@@ -111,7 +111,7 @@ function ChartFallback({ cards = 1 }: { cards?: 1 | 2 }) {
   return (
     <div className={cn("grid gap-4", cards === 2 && "lg:grid-cols-2")} aria-hidden>
       {Array.from({ length: cards }, (_, i) => (
-        <div key={i} className="h-64 animate-pulse rounded-xl border bg-muted/30" />
+        <div key={i} className="h-64 animate-pulse rounded-lg border bg-muted/30" />
       ))}
     </div>
   );
@@ -129,11 +129,11 @@ function Stat({
   tone?: "neg" | "pos" | undefined;
 }) {
   return (
-    <div className="rounded-xl border bg-card p-5">
+    <div className="rounded-lg border bg-card p-4">
       <p className="text-sm text-muted-foreground">{label}</p>
       <p
         className={cn(
-          "mt-1 text-2xl font-semibold tabular-nums",
+          "mt-1 text-2xl font-semibold tracking-tight tabular-nums",
           tone === "neg" && value > 0 && "text-negative",
           tone === "pos" && value > 0 && "text-positive",
           tone === "pos" && value < 0 && "text-negative",
@@ -272,7 +272,7 @@ function ReportsPage() {
         }
       />
 
-      <section className="rounded-xl border bg-card p-4" aria-label="Report filters">
+      <section className="rounded-lg border bg-card p-4" aria-label="Report filters">
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <Label className="text-xs">Period</Label>
@@ -414,9 +414,9 @@ function ReportsPage() {
             }
           />
           <Stat label="Net cash flow" value={totals.net} note="Income minus expenses" tone="pos" />
-          <div className="rounded-xl border bg-card p-5">
+          <div className="rounded-lg border bg-card p-4">
             <p className="text-sm text-muted-foreground">Savings rate</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
               {totals.savingsRatePct == null ? "—" : `${totals.savingsRatePct.toFixed(1)}%`}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -444,7 +444,7 @@ function ReportsPage() {
         className="mt-8 grid gap-4 lg:grid-cols-[minmax(0,460px)_1fr]"
         aria-label="Spending by category"
       >
-        <div className="rounded-xl border bg-card p-4">
+        <div className="rounded-lg border bg-card p-4">
           <SectionTitle aside={`${categoryList.length} with spending`}>
             Spending by category
           </SectionTitle>
@@ -461,7 +461,7 @@ function ReportsPage() {
           )}
         </div>
 
-        <div className="rounded-xl border bg-card p-4">
+        <div className="rounded-lg border bg-card p-4">
           <SectionTitle aside="Top 12 by net spending">Category breakdown</SectionTitle>
           {categoryList.length === 0 ? (
             <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
@@ -526,7 +526,7 @@ function ReportsPage() {
           />
         </div>
         {balances.length > 0 && (
-          <div className="mt-4 overflow-hidden rounded-xl border bg-card">
+          <div className="mt-4 overflow-hidden rounded-lg border bg-card">
             <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-3 border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground">
               <span>Account</span>
               <span className="text-right">In {range.label}</span>
@@ -587,7 +587,7 @@ function ReportsPage() {
           Budget performance
         </SectionTitle>
         {budgetMonths.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
+          <p className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
             No budgets set for the months in this period.
           </p>
         ) : (
@@ -596,7 +596,7 @@ function ReportsPage() {
               <BudgetActualChart months={budgetChartPoints} />
             </Suspense>
             {budgetMonths.map((m) => (
-              <div key={m.monthISO} className="rounded-xl border bg-card p-4">
+              <div key={m.monthISO} className="rounded-lg border bg-card p-4">
                 <div className="flex items-baseline justify-between gap-2">
                   <h3 className="text-sm font-medium">{formatMonth(m.monthISO, tz)}</h3>
                   {m.overall && (
@@ -674,7 +674,7 @@ function ReportsPage() {
       <section className="mt-8" aria-label="Loans">
         <SectionTitle aside="Owed is derived from the ledger">Loans</SectionTitle>
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="rounded-xl border bg-card p-4">
+          <div className="rounded-lg border bg-card p-4">
             <h3 className="text-sm font-medium">Open loans</h3>
             {openLoans.length === 0 ? (
               <p className="mt-2 text-sm text-muted-foreground">No open loans.</p>
@@ -711,7 +711,7 @@ function ReportsPage() {
               when you have recorded and verified it.
             </p>
           </div>
-          <div className="rounded-xl border bg-card p-4">
+          <div className="rounded-lg border bg-card p-4">
             <h3 className="text-sm font-medium">Repayments in {range.label}</h3>
             {repay.count === 0 ? (
               <p className="mt-2 text-sm text-muted-foreground">
@@ -789,13 +789,13 @@ function ReportsPage() {
           Savings goals
         </SectionTitle>
         {openGoals.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
+          <p className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
             No active savings goals.
           </p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
             {openGoals.map((g) => (
-              <li key={g.goal.id} className="rounded-xl border bg-card p-4">
+              <li key={g.goal.id} className="rounded-lg border bg-card p-4">
                 <div className="flex items-baseline justify-between gap-2">
                   <p className="truncate font-medium">{goalNames.get(g.goal.id) ?? "Goal"}</p>
                   <span className="text-xs text-muted-foreground">
@@ -829,7 +829,7 @@ function ReportsPage() {
         <SectionTitle aside="Expected · excluded from every recorded figure above">
           Recurring activity ahead
         </SectionTitle>
-        <div className="rounded-xl border bg-card p-4">
+        <div className="rounded-lg border bg-card p-4">
           {upcoming.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               Nothing scheduled. Recurring income and expenses appear here once their rule is

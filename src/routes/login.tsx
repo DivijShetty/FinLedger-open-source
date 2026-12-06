@@ -85,9 +85,9 @@ function LoginPage() {
           <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Landmark className="size-5" />
           </div>
-          <span className="text-lg font-semibold">FinLedger</span>
+          <span className="text-lg font-semibold tracking-tight">FinLedger</span>
         </Link>
-        <h1 className="text-xl font-semibold">Sign in</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Sign in</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Welcome to your private financial ledger.
         </p>
@@ -113,6 +113,7 @@ function LoginPage() {
                 required
                 autoComplete="username"
                 placeholder="Email"
+                aria-label="Email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -121,6 +122,7 @@ function LoginPage() {
                 required
                 autoComplete="current-password"
                 placeholder="Password"
+                aria-label="Password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />

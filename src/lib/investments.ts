@@ -6,6 +6,8 @@
 // other unit-less holdings keep cost equal to the capital still recorded, and a
 // partial redemption is never offered for them.
 
+import { daysBetween } from "@/lib/dates";
+
 export type InvestmentKind = "mutual_fund" | "stock_etf" | "fd_rd" | "other";
 export type InvestmentStatus = "active" | "closed" | "archived";
 export type GoalCategory =
@@ -124,13 +126,6 @@ export type Portfolio = {
 };
 
 const DAY_MS = 86_400_000;
-
-function daysBetween(fromISO: string, toISO: string): number {
-  const from = Date.parse(`${fromISO}T00:00:00Z`);
-  const to = Date.parse(`${toISO}T00:00:00Z`);
-  if (!Number.isFinite(from) || !Number.isFinite(to)) return 0;
-  return Math.floor((to - from) / DAY_MS);
-}
 
 function opOrder(a: Operation, b: Operation): number {
   if (a.occurred_at !== b.occurred_at) return a.occurred_at < b.occurred_at ? -1 : 1;

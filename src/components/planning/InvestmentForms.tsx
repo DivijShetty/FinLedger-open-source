@@ -24,18 +24,19 @@ import { Switch } from "@/components/ui/switch";
 import { useRequestId } from "@/hooks/use-request-id";
 import { formatDate, todayISO, zonedToISO } from "@/lib/dates";
 import { EntryValidationError, errorMessage } from "@/lib/ledger";
-import { activeCurrency, formatPaise, parseRupeesToPaise } from "@/lib/money";
+import { activeCurrency, formatPaise, optionalPaise, parseRupeesToPaise } from "@/lib/money";
 import { INVESTMENT_KIND_OPTIONS, type Holding, type InvestmentKind } from "@/lib/investments";
 import {
   balancesQuery,
   categoriesQuery,
+  invalidateLedger,
   investmentsQuery,
   preferencesQuery,
   type InvestmentOperationRow,
 } from "@/lib/queries";
 import { supabase } from "@/lib/supabase";
 import { sortAccountsWithDefault, sortWithOtherLast } from "@/lib/utils";
-import { invalidatePlanning } from "./loanUi";
+import { FieldError } from "@/components/app/FieldError";
 
 type AccountOption = {
   account_id: string;
@@ -55,22 +56,6 @@ const COUNTER_ACCOUNT_TYPES = new Set([
   "fixed_deposit",
   "other",
 ]);
-
-function FieldError({ children }: { children: React.ReactNode }) {
-  return (
-    <p role="alert" className="text-sm text-destructive">
-      {children}
-    </p>
-  );
-}
-
-function optionalPaise(value: string, what: string): number | null {
-  const trimmed = value.trim();
-  if (trimmed === "") return null;
-  const paise = parseRupeesToPaise(trimmed);
-  if (paise === null) throw new EntryValidationError(`Enter ${what} as a number, e.g. 2500.50`);
-  return paise;
-}
 
 /** The instant for a chosen date: now when it is today, noon of that day otherwise. */
 function occurredAt(date: string, tz: string): string {
@@ -147,7 +132,7 @@ export function AddHoldingDialog({
     },
     onSuccess: () => {
       renew();
-      invalidatePlanning(qc);
+      invalidateLedger(qc);
       toast.success("Holding added");
       onClose();
     },
@@ -386,7 +371,7 @@ export function OperationDialog({
     },
     onSuccess: () => {
       renew();
-      invalidatePlanning(qc);
+      invalidateLedger(qc);
       toast.success(withdrawal ? "Redemption recorded" : "Contribution recorded");
       onClose();
     },
@@ -570,7 +555,7 @@ export function ValuationDialog({
       if (error) throw error;
     },
     onSuccess: () => {
-      invalidatePlanning(qc);
+      invalidateLedger(qc);
       toast.success("Value recorded");
       onClose();
     },
@@ -675,7 +660,7 @@ export function UnitsDialog({
     },
     onSuccess: () => {
       renew();
-      invalidatePlanning(qc);
+      invalidateLedger(qc);
       toast.success("Units added");
       onClose();
     },
@@ -788,7 +773,7 @@ export function SipDialog({
     },
     onSuccess: () => {
       renew();
-      invalidatePlanning(qc);
+      invalidateLedger(qc);
       toast.success("SIP scheduled — confirm each contribution when it is paid");
       onClose();
     },

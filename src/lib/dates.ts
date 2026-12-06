@@ -202,6 +202,24 @@ export function formatTime(
     .replace(/\s+/g, " ");
 }
 
+/** Two-digit zero padding for month and day parts. */
+export function pad2(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+/** Add whole days to a "YYYY-MM-DD" calendar date (UTC arithmetic, no timezone shift). */
+export function addDaysISO(date: string, days = 1): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + days)).toISOString().slice(0, 10);
+}
+
+/** Whole days between two "YYYY-MM-DD" dates (`to` minus `from`). */
+export function daysBetween(from: string, to: string): number {
+  const start = Date.parse(`${from}T00:00:00Z`);
+  const end = Date.parse(`${to}T00:00:00Z`);
+  return Math.round((end - start) / 86_400_000);
+}
+
 /** Start (inclusive), end (exclusive) and label of the calendar month containing `now`. */
 export function monthRange(
   now: Date = new Date(),
@@ -215,12 +233,11 @@ export function monthRange(
   const [ys, ms] = date.split("-");
   const y = Number(ys ?? 0);
   const m = Number(ms ?? 1);
-  const pad = (n: number) => String(n).padStart(2, "0");
   const ny = m === 12 ? y + 1 : y;
   const nm = m === 12 ? 1 : m + 1;
   return {
-    start: zonedToISO(`${y}-${pad(m)}-01`, "00:00", timeZone),
-    end: zonedToISO(`${ny}-${pad(nm)}-01`, "00:00", timeZone),
+    start: zonedToISO(`${y}-${pad2(m)}-01`, "00:00", timeZone),
+    end: zonedToISO(`${ny}-${pad2(nm)}-01`, "00:00", timeZone),
     label: new Intl.DateTimeFormat("en-IN", { timeZone, month: "long", year: "numeric" }).format(
       now,
     ),
@@ -228,8 +245,6 @@ export function monthRange(
 }
 
 export type ActivityPeriod = "this-month" | "last-month" | "last-3-months" | "this-year";
-
-const pad2 = (n: number) => String(n).padStart(2, "0");
 
 /** Calendar month arithmetic: year/month pair `offset` months away from (y, m). */
 export function shiftMonth(y: number, m: number, offset: number): { y: number; m: number } {

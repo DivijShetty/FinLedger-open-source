@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -22,12 +22,17 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { invalidatePlanning, paiseInput } from "./loanUi";
 import { supabase } from "@/lib/supabase";
 import { useRequestId } from "@/hooks/use-request-id";
 import { todayISO, zonedToISO, nowTime, formatDate } from "@/lib/dates";
 import { EntryValidationError, errorMessage } from "@/lib/ledger";
-import { activeCurrency, formatPaise, parseRupeesToPaise } from "@/lib/money";
+import {
+  activeCurrency,
+  formatPaise,
+  optionalPaise,
+  paiseToInput,
+  parseRupeesToPaise,
+} from "@/lib/money";
 import { sortWithOtherLast } from "@/lib/utils";
 import {
   EMI_FREQUENCIES,
@@ -38,19 +43,13 @@ import {
 } from "@/lib/loans";
 import {
   balancesQuery,
+  invalidateLedger,
   loansQuery,
   type LoanFrequency,
   type LoanRepaymentRow,
   type LoanRow,
 } from "@/lib/queries";
-
-function optionalPaise(input: string, label: string): number | null {
-  if (input.trim() === "") return null;
-  const paise = parseRupeesToPaise(input);
-  if (paise === null)
-    throw new EntryValidationError(`Enter ${label} as an amount with up to 2 decimals`);
-  return paise;
-}
+import { FieldError } from "@/components/app/FieldError";
 
 function optionalRate(input: string): number | null {
   if (input.trim() === "") return null;
@@ -60,14 +59,6 @@ function optionalRate(input: string): number | null {
   if (!Number.isFinite(rate) || rate < 0 || rate > 100)
     throw new EntryValidationError("Enter a rate between 0 and 100");
   return rate;
-}
-
-function FieldError({ children }: { children: ReactNode }) {
-  return (
-    <p role="alert" className="text-sm text-destructive">
-      {children}
-    </p>
-  );
 }
 
 type AccountOption = { account_id: string; name: string; type: string; archived_at: string | null };
@@ -149,7 +140,7 @@ export function AddLoanDialog({ userId, onClose }: { userId: string; onClose: ()
     },
     onSuccess: () => {
       renew();
-      invalidatePlanning(qc);
+      invalidateLedger(qc);
       toast.success("Loan added");
       onClose();
     },
@@ -487,7 +478,7 @@ export function RecordRepaymentDialog({
   const qc = useQueryClient();
   const [requestId, renew] = useRequestId();
   const [accountId, setAccountId] = useState("");
-  const [amount, setAmount] = useState(defaultAmountPaise ? paiseInput(defaultAmountPaise) : "");
+  const [amount, setAmount] = useState(defaultAmountPaise ? paiseToInput(defaultAmountPaise) : "");
   const [date, setDate] = useState(todayISO());
   const [note, setNote] = useState("");
   const [err, setErr] = useState<string | null>(null);
@@ -511,7 +502,7 @@ export function RecordRepaymentDialog({
     },
     onSuccess: () => {
       renew();
-      invalidatePlanning(qc);
+      invalidateLedger(qc);
       toast.success("Repayment recorded; allocate the lender's split when known");
       onClose();
     },
@@ -622,8 +613,8 @@ export function AllocateDialog({
     expenseCategories.find((c) => c.name.toLowerCase() === "loan interest")?.id ??
     expenseCategories[0]?.id ??
     "";
-  const [interest, setInterest] = useState(paiseInput(repayment.interest_paise));
-  const [fee, setFee] = useState(paiseInput(repayment.fee_paise));
+  const [interest, setInterest] = useState(paiseToInput(repayment.interest_paise));
+  const [fee, setFee] = useState(paiseToInput(repayment.fee_paise));
   const [categoryId, setCategoryId] = useState(defaultCategory);
   const [note, setNote] = useState(repayment.note ?? "");
   const [err, setErr] = useState<string | null>(null);
@@ -650,7 +641,7 @@ export function AllocateDialog({
     },
     onSuccess: () => {
       renew();
-      invalidatePlanning(qc);
+      invalidateLedger(qc);
       toast.success("Repayment allocated");
       onClose();
     },
@@ -756,7 +747,7 @@ export function AllocateDialog({
 
 export function VerifiedBalanceDialog({ loan, onClose }: { loan: LoanRow; onClose: () => void }) {
   const qc = useQueryClient();
-  const [outstanding, setOutstanding] = useState(paiseInput(loan.lender_outstanding_paise));
+  const [outstanding, setOutstanding] = useState(paiseToInput(loan.lender_outstanding_paise));
   const [date, setDate] = useState(loan.lender_verified_on ?? todayISO());
   const [err, setErr] = useState<string | null>(null);
 
@@ -773,7 +764,7 @@ export function VerifiedBalanceDialog({ loan, onClose }: { loan: LoanRow; onClos
       if (error) throw error;
     },
     onSuccess: () => {
-      invalidatePlanning(qc);
+      invalidateLedger(qc);
       toast.success("Verified balance updated");
       onClose();
     },
@@ -865,7 +856,7 @@ export function ScheduleDialog({
     "";
   const today = todayISO();
   const [accountId, setAccountId] = useState(accountOptions[0]?.account_id ?? "");
-  const [amount, setAmount] = useState(loan.emi_paise ? paiseInput(loan.emi_paise) : "");
+  const [amount, setAmount] = useState(loan.emi_paise ? paiseToInput(loan.emi_paise) : "");
   const [frequency, setFrequency] = useState<LoanFrequency>(loan.emi_frequency ?? "monthly");
   const [startDate, setStartDate] = useState(nextDate && nextDate >= today ? nextDate : today);
   const [autoPost, setAutoPost] = useState(false);
@@ -894,7 +885,7 @@ export function ScheduleDialog({
     },
     onSuccess: () => {
       renew();
-      invalidatePlanning(qc);
+      invalidateLedger(qc);
       toast.success("Repayment schedule created");
       onClose();
     },

@@ -130,7 +130,7 @@ function Dashboard() {
 
       <section className="border-b pb-5" aria-label="Balance">
         <p className="text-sm text-muted-foreground">Available balance</p>
-        <p className="mt-1 text-3xl font-semibold tabular-nums">
+        <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
           {formatPaise(availableBalance(rows))}
         </p>
         <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
@@ -153,7 +153,7 @@ function Dashboard() {
       </section>
 
       <section className="mt-4 grid gap-4 sm:grid-cols-2" aria-label="This month">
-        <div className="rounded-xl border bg-card p-5">
+        <div className="rounded-lg border bg-card p-4">
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="font-medium">This month</h2>
             <Link to="/analytics" className="text-sm text-primary hover:underline">
@@ -201,7 +201,7 @@ function Dashboard() {
           )}
         </div>
 
-        <div className="rounded-xl border bg-card p-5">
+        <div className="rounded-lg border bg-card p-4">
           <h2 className="font-medium">Salary &amp; repeating bills</h2>
           {incomeRules.length === 0 ? (
             <>
@@ -211,6 +211,7 @@ function Dashboard() {
               <Button
                 className="mt-3"
                 size="sm"
+                variant="outline"
                 onClick={() =>
                   openQuickAdd({
                     type: "income",
@@ -279,7 +280,7 @@ function Dashboard() {
           </Link>
         </div>
         {upcoming.length === 0 ? (
-          <div className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
+          <div className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
             <p>Nothing scheduled yet.</p>
             <Button
               variant="outline"
@@ -291,7 +292,7 @@ function Dashboard() {
             </Button>
           </div>
         ) : (
-          <ul className="divide-y rounded-xl border bg-card">
+          <ul className="divide-y rounded-lg border bg-card">
             {upcoming.slice(0, 4).map((r) => (
               <UpcomingRow key={r.occurrence_id} row={r} tz={tz} />
             ))}
@@ -314,11 +315,11 @@ function Dashboard() {
           </Link>
         </div>
         {recent.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
+          <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
             No transactions yet. Add your first expense or income.
           </p>
         ) : (
-          <ul className="divide-y rounded-xl border bg-card">
+          <ul className="divide-y rounded-lg border bg-card">
             {recent.slice(0, 6).map((t) => (
               <RecentRow key={t.id} t={t} tz={tz} />
             ))}

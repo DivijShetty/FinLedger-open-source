@@ -30,6 +30,8 @@
  */
 
 @theme inline {
+  --ease-smooth: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -182,22 +184,22 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-feature-settings: "tnum" 1;
-    letter-spacing: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
-  [class*="tracking-"] {
-    letter-spacing: 0;
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-accent-foreground);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--color-muted-foreground) 35%, transparent)
+      transparent;
   }
 }
 
-/* Shared page rhythm; dialogs, selectors and analytics retain their own layout. */
-.finledger-content section.rounded-xl,
-.finledger-content section .rounded-xl {
-  border-radius: var(--radius);
-}
-.finledger-content section.bg-card.p-5,
-.finledger-content section > .bg-card.p-5 {
-  padding: 1rem;
-}
 .finledger-content :is(dt, dd, h1, h2, h3) {
   overflow-wrap: anywhere;
 }
@@ -209,5 +211,16 @@
   }
   fieldset {
     min-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

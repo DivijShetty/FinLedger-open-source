@@ -1,14 +1,15 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import {
   APP_TIMEZONE,
+  addDaysISO,
   formatMonth,
   periodRange,
   shiftMonthISO,
   zonedToISO,
   type ActivityPeriod,
 } from "@/lib/dates";
-import { displayAmount, monthlySummary, spendingByCategory } from "@/lib/ledger";
+import { displayAmount, monthlySummary, spendingByCategory, type CategoryTxn } from "@/lib/ledger";
 import type { ReportTxn } from "@/lib/reports";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -109,6 +110,12 @@ export type LoanRepaymentRow = {
 const numOrNull = (v: unknown): number | null =>
   v === null || v === undefined || v === "" ? null : Number(v);
 
+const mapBudgetRow = (r: Database["public"]["Tables"]["budgets"]["Row"]): BudgetRow => ({
+  ...r,
+  scope: r.scope as BudgetRow["scope"],
+  amount_paise: Number(r.amount_paise),
+});
+
 /** Live monthly budgets for one "YYYY-MM" month. */
 export const budgetsQuery = (userId: string, monthISO: string) =>
   queryOptions({
@@ -121,11 +128,7 @@ export const budgetsQuery = (userId: string, monthISO: string) =>
         .is("archived_at", null)
         .order("created_at");
       if (error) throw error;
-      return (data ?? []).map((r): BudgetRow => ({
-        ...r,
-        scope: r.scope as BudgetRow["scope"],
-        amount_paise: Number(r.amount_paise),
-      }));
+      return (data ?? []).map(mapBudgetRow);
     },
   });
 
@@ -142,11 +145,7 @@ export const budgetsRangeQuery = (userId: string, firstMonthISO: string, lastMon
         .is("archived_at", null)
         .order("period_month");
       if (error) throw error;
-      return (data ?? []).map((r): BudgetRow => ({
-        ...r,
-        scope: r.scope as BudgetRow["scope"],
-        amount_paise: Number(r.amount_paise),
-      }));
+      return (data ?? []).map(mapBudgetRow);
     },
   });
 
@@ -170,14 +169,7 @@ export const budgetSpendingQuery = (userId: string, monthISO: string, timeZone: 
       const end = zonedToISO(`${shiftMonthISO(monthISO, 1)}-01`, "00:00", timeZone);
       const rows = await fetchPostedActivity(start, end);
       const summary = monthlySummary(toSummaryRows(rows));
-      const totals = spendingByCategory(
-        rows.map((r) => ({
-          type: r.type,
-          status: r.status,
-          category_id: r.category_id,
-          entries: r.transaction_entries.map((e) => ({ amount_paise: Number(e.amount_paise) })),
-        })),
-      );
+      const totals = spendingByCategory(toCategoryRows(rows));
       const byCategoryPaise: Record<string, number> = {};
       for (const [id, amount] of totals) if (id) byCategoryPaise[id] = amount;
       return {
@@ -387,7 +379,7 @@ export const transactionsQuery = (userId: string, f: TxnFilters, timeZone = APP_
       if (f.category) q = q.eq("category_id", f.category);
       if (f.type) q = q.eq("type", f.type as Database["public"]["Enums"]["txn_type"]);
       if (f.from) q = q.gte("occurred_at", zonedToISO(f.from, "00:00", timeZone));
-      if (f.to) q = q.lt("occurred_at", zonedToISO(nextDay(f.to), "00:00", timeZone));
+      if (f.to) q = q.lt("occurred_at", zonedToISO(addDaysISO(f.to), "00:00", timeZone));
       const term = f.q?.replace(/[,()*%\\]/g, " ").trim();
       if (term) q = q.or(`merchant.ilike.*${term}*,description.ilike.*${term}*`);
       const page = Math.max(1, f.page);
@@ -435,12 +427,6 @@ export type TxnRow = {
   categories: { name: string } | null;
   transaction_entries: { id: string; account_id: string; amount_paise: number }[];
 };
-
-function nextDay(date: string): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
-}
 
 export const transactionQuery = (userId: string, id: string) =>
   queryOptions({
@@ -506,6 +492,14 @@ const toSummaryRows = (rows: ActivityRow[]) =>
     entries: r.transaction_entries.map((e) => ({ amount_paise: Number(e.amount_paise) })),
   }));
 
+const toCategoryRows = (rows: ActivityRow[]): CategoryTxn[] =>
+  rows.map((r) => ({
+    type: r.type,
+    status: r.status,
+    category_id: r.category_id,
+    entries: r.transaction_entries.map((e) => ({ amount_paise: Number(e.amount_paise) })),
+  }));
+
 /** Posted income, expense and refund rows in a UTC window, in pages of 1000. */
 async function fetchPostedActivity(start: string, end: string): Promise<ActivityRow[]> {
   // Expected (future-dated) rows must never leak into recorded activity totals.
@@ -546,14 +540,7 @@ export const activityQuery = (
       for (const r of rows) {
         if (r.category_id && r.categories?.name) names.set(r.category_id, r.categories.name);
       }
-      const totals = spendingByCategory(
-        rows.map((r) => ({
-          type: r.type,
-          status: r.status,
-          category_id: r.category_id,
-          entries: r.transaction_entries.map((e) => ({ amount_paise: Number(e.amount_paise) })),
-        })),
-      );
+      const totals = spendingByCategory(toCategoryRows(rows));
       const byCategory: CategorySpend[] = [...totals.entries()]
         .map(([id, amount]) => ({
           category_id: id || null,
@@ -840,3 +827,8 @@ export const LEDGER_KEYS = [
   "goal-allocations",
   "earmarkable",
 ];
+
+/** Invalidate every query a ledger mutation can affect. */
+export function invalidateLedger(qc: QueryClient): void {
+  for (const key of LEDGER_KEYS) void qc.invalidateQueries({ queryKey: [key] });
+}

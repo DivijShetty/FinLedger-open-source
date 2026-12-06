@@ -5,11 +5,12 @@
 import Papa from "papaparse";
 import { supabase } from "@/lib/supabase";
 import { displayAmount } from "@/lib/ledger";
-import { zonedParts, zonedToISO } from "@/lib/dates";
+import { addDaysISO, zonedParts, zonedToISO } from "@/lib/dates";
 import { DEFAULT_CURRENCY, isCurrency } from "@/lib/money";
+import { IMPORT_HEADERS } from "@/lib/importCsv";
 import type { Database } from "@/integrations/supabase/types";
 
-export const EXPORT_VERSION = 1;
+const EXPORT_VERSION = 1;
 
 /** Prefix a spreadsheet text cell that would otherwise be read as a formula. */
 export function sanitizeSpreadsheetCell(value: string): string {
@@ -46,7 +47,7 @@ export function downloadBlob(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export function downloadText(text: string, mime: string, filename: string): void {
+function downloadText(text: string, mime: string, filename: string): void {
   downloadBlob(new Blob([text], { type: mime }), filename);
 }
 
@@ -103,11 +104,6 @@ export const EMPTY_EXPORT_FILTERS: ExportFilters = {
   type: "",
   includeVoided: false,
 };
-
-function addDaysISO(date: string): string {
-  const [y, m, d] = date.split("-").map(Number);
-  return new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + 1)).toISOString().slice(0, 10);
-}
 
 /** Every transaction matching the filters, in chronological order, in pages of 1000. */
 export async function fetchExportTransactions(
@@ -223,42 +219,33 @@ export function buildTransactionsCsv(
   return toCsv(TXN_CSV_HEADERS, transactionCsvRows(rows, accountNames, timeZone, currency));
 }
 
-export const IMPORT_TEMPLATE_HEADERS = [
-  "Date",
-  "Time",
-  "Type",
-  "Amount",
-  "Account",
-  "Category",
-  "Merchant / payee",
-  "Description",
-  "Payment method",
-];
-
-export const IMPORT_TEMPLATE_CSV = toCsv(IMPORT_TEMPLATE_HEADERS, [
+export const IMPORT_TEMPLATE_CSV = toCsv(
+  [...IMPORT_HEADERS],
   [
-    "2026-01-15",
-    "09:30",
-    "expense",
-    "450.00",
-    "Everyday account",
-    "Groceries",
-    "Corner shop",
-    "",
-    "UPI",
+    [
+      "2026-01-15",
+      "09:30",
+      "expense",
+      "450.00",
+      "Everyday account",
+      "Groceries",
+      "Corner shop",
+      "",
+      "UPI",
+    ],
+    [
+      "2026-01-01",
+      "",
+      "income",
+      "50000.00",
+      "Everyday account",
+      "Salary",
+      "Employer",
+      "January salary",
+      "Bank transfer",
+    ],
   ],
-  [
-    "2026-01-01",
-    "",
-    "income",
-    "50000.00",
-    "Everyday account",
-    "Salary",
-    "Employer",
-    "January salary",
-    "Bank transfer",
-  ],
-]);
+);
 
 type ProfileLike = { id: string; display_name: string | null; email: string | null } | null;
 type PrefsLike = { currency: string; timezone: string; date_format: string } | null;

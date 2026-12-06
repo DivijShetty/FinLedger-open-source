@@ -22,17 +22,23 @@ import {
 } from "@/components/ui/select";
 import { todayISO } from "@/lib/dates";
 import { EntryValidationError, errorMessage } from "@/lib/ledger";
-import { activeCurrency, formatPaise, parseRupeesToPaise } from "@/lib/money";
+import {
+  activeCurrency,
+  formatPaise,
+  optionalPaise,
+  paiseToInput,
+  parseRupeesToPaise,
+} from "@/lib/money";
 import {
   GOAL_CATEGORY_OPTIONS,
   type GoalCategory,
   type GoalLike,
   type Holding,
 } from "@/lib/investments";
-import { balancesQuery, investmentsQuery, preferencesQuery } from "@/lib/queries";
+import { balancesQuery, invalidateLedger, investmentsQuery, preferencesQuery } from "@/lib/queries";
 import { compareOptionNames, sortAccountsWithDefault } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
-import { invalidatePlanning, paiseInput } from "./loanUi";
+import { FieldError } from "@/components/app/FieldError";
 
 type AccountOpt = {
   account_id: string;
@@ -48,21 +54,6 @@ function requiredPaise(value: string, what: string): number {
   if (paise === null || paise <= 0)
     throw new EntryValidationError(`Enter ${what}, greater than zero`);
   return paise;
-}
-
-function optionalPaise(value: string, what: string): number | null {
-  if (value.trim() === "") return null;
-  const paise = parseRupeesToPaise(value.trim());
-  if (paise === null || paise < 0) throw new EntryValidationError(`Enter ${what}`);
-  return paise;
-}
-
-function FieldError({ children }: { children: React.ReactNode }) {
-  return (
-    <p role="alert" className="text-sm text-destructive">
-      {children}
-    </p>
-  );
 }
 
 type LinkValue = { mode: "none" | "account" | "holding"; id: string };
@@ -326,7 +317,7 @@ export function AddGoalDialog({
       if (error) throw error;
     },
     onSuccess: () => {
-      invalidatePlanning(qc);
+      invalidateLedger(qc);
       toast.success("Goal created");
       onClose();
     },
@@ -403,9 +394,9 @@ export function EditGoalDialog({
   const qc = useQueryClient();
   const [name, setName] = useState(goal.name);
   const [category, setCategory] = useState<GoalCategory>(goal.category as GoalCategory);
-  const [target, setTarget] = useState(paiseInput(goal.target_paise));
+  const [target, setTarget] = useState(paiseToInput(goal.target_paise));
   const [targetDate, setTargetDate] = useState(goal.target_date ?? "");
-  const [monthly, setMonthly] = useState(paiseInput(goal.planned_monthly_paise));
+  const [monthly, setMonthly] = useState(paiseToInput(goal.planned_monthly_paise));
   const [link, setLink] = useState<LinkValue>(
     goal.linked_account_id
       ? { mode: "account", id: goal.linked_account_id }
@@ -441,7 +432,7 @@ export function EditGoalDialog({
       if (error) throw error;
     },
     onSuccess: () => {
-      invalidatePlanning(qc);
+      invalidateLedger(qc);
       toast.success("Goal updated");
       onClose();
     },
@@ -527,7 +518,7 @@ export function AllocateDialog({
   const [err, setErr] = useState<string | null>(null);
   const available = Math.max(headroomPaise, 0);
   const freeAcrossGoals = Math.max(earmarkablePaise - usedPaise, 0);
-  const suggested = useMemo(() => (available > 0 ? paiseInput(available) : ""), [available]);
+  const suggested = useMemo(() => (available > 0 ? paiseToInput(available) : ""), [available]);
 
   const save = useMutation({
     mutationFn: async () => {
@@ -549,7 +540,7 @@ export function AllocateDialog({
       if (error) throw error;
     },
     onSuccess: () => {
-      invalidatePlanning(qc);
+      invalidateLedger(qc);
       toast.success("Money earmarked");
       onClose();
     },

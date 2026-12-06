@@ -35,11 +35,11 @@ import {
   refundRemaining,
   type EntryType,
 } from "@/lib/ledger";
-import { activeCurrency, formatPaise, parseRupeesToPaise } from "@/lib/money";
+import { activeCurrency, formatPaise, paiseToInput, parseRupeesToPaise } from "@/lib/money";
 import {
-  LEDGER_KEYS,
   balancesQuery,
   categoriesQuery,
+  invalidateLedger,
   preferencesQuery,
   recentCategoriesQuery,
   refundsOfQuery,
@@ -77,12 +77,6 @@ async function linkRuleCall(p: RuleLink): Promise<string | null> {
   return error ? error.message : null;
 }
 
-function paiseToInput(p: number): string {
-  const r = Math.floor(p / 100);
-  const f = p % 100;
-  return f === 0 ? String(r) : `${r}.${String(f).padStart(2, "0")}`;
-}
-
 export function TransactionSheet({
   userId,
   open,
@@ -110,7 +104,7 @@ export function TransactionSheet({
     <Sheet open={open} onOpenChange={closeSafely}>
       <SheetContent
         side="bottom"
-        className="mx-auto flex max-h-[92dvh] w-full max-w-lg flex-col overflow-y-auto rounded-t-xl p-0 sm:bottom-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:h-[36rem] sm:max-h-[calc(100dvh-3rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:data-[state=closed]:animate-none sm:data-[state=open]:animate-none"
+        className="mx-auto flex max-h-[92dvh] w-full max-w-lg flex-col overflow-y-auto rounded-t-xl p-0 sm:bottom-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:h-[36rem] sm:max-h-[calc(100dvh-3rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:data-[state=closed]:animate-none sm:data-[state=open]:animate-none"
       >
         <SheetHeader className="shrink-0 px-4 pb-0 pt-4">
           <SheetTitle>
@@ -317,7 +311,7 @@ function TransactionForm({
             return;
           }
           toast.success("Repeat rule created");
-          LEDGER_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+          invalidateLedger(qc);
         },
       },
     });
@@ -395,7 +389,7 @@ function TransactionForm({
       setFormError(null);
       setUncertain(false);
       onBlocked(false);
-      LEDGER_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      invalidateLedger(qc);
       if (res.ruleFailure) offerRuleRetry(res.ruleFailure.params, res.ruleFailure.message);
       else toast.success(edit ? "Transaction updated" : "Transaction saved");
       if (!edit) {
@@ -457,7 +451,7 @@ function TransactionForm({
         {!edit && type !== "refund" && (
           <div className="shrink-0 px-4 pb-3 pt-2">
             <div
-              role="tablist"
+              role="group"
               aria-label="Transaction type"
               className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1"
             >
@@ -465,8 +459,7 @@ function TransactionForm({
                 <button
                   key={t.value}
                   type="button"
-                  role="tab"
-                  aria-selected={type === t.value}
+                  aria-pressed={type === t.value}
                   onClick={() => {
                     setType(t.value);
                     setCategoryId("");

@@ -33,6 +33,7 @@ export function CategoryPicker({
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const selected = options.find((c) => c.id === value) ?? null;
   const trimmed = query.trim();
@@ -147,6 +148,7 @@ export function CategoryPicker({
     } else if (e.key === "Escape") {
       e.preventDefault();
       setOpen(false);
+      triggerRef.current?.focus();
     }
   }
 
@@ -156,6 +158,7 @@ export function CategoryPicker({
       <button
         key={c.id}
         type="button"
+        id={`category-option-${idx}`}
         data-idx={idx}
         role="option"
         aria-selected={c.id === value}
@@ -173,8 +176,15 @@ export function CategoryPicker({
   }
 
   return (
-    <div ref={boxRef} className="relative">
+    <div
+      ref={boxRef}
+      className="relative"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
+      }}
+    >
       <button
+        ref={triggerRef}
         type="button"
         disabled={disabled}
         aria-haspopup="listbox"
@@ -198,6 +208,11 @@ export function CategoryPicker({
           <input
             ref={inputRef}
             value={query}
+            role="combobox"
+            aria-expanded
+            aria-controls="category-listbox"
+            aria-autocomplete="list"
+            aria-activedescendant={total > 0 ? `category-option-${active}` : undefined}
             onChange={(e) => {
               setQuery(e.target.value);
               setActive(0);
@@ -209,10 +224,16 @@ export function CategoryPicker({
             spellCheck={false}
             className="h-9 w-full border-b bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground"
           />
-          <div ref={listRef} role="listbox" className="max-h-60 overflow-y-auto p-1">
+          <div
+            ref={listRef}
+            id="category-listbox"
+            role="listbox"
+            className="max-h-60 overflow-y-auto p-1"
+          >
             {canCreate && (
               <button
                 type="button"
+                id="category-option-0"
                 data-idx={0}
                 role="option"
                 aria-selected={false}

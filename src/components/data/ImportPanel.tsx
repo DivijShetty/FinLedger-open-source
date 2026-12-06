@@ -23,7 +23,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { balancesQuery, categoriesQuery, LEDGER_KEYS, preferencesQuery } from "@/lib/queries";
+import { balancesQuery, categoriesQuery, invalidateLedger, preferencesQuery } from "@/lib/queries";
 import { IMPORT_TEMPLATE_CSV, downloadCsv, parseCsvText } from "@/lib/exports";
 import {
   EMPTY_MAPPING,
@@ -269,7 +269,7 @@ export function ImportPanel({ userId, tz }: { userId: string; tz: string }) {
       setPlan([...next.values()].sort((a, b) => a.rowNumber - b.rowNumber));
       setProgress({ done: i + 1, total: targets.length });
     }
-    LEDGER_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    invalidateLedger(qc);
     setPosting(false);
     if (failed === 0) toast.success(`Imported ${imported} transaction${imported === 1 ? "" : "s"}`);
     else
@@ -280,7 +280,7 @@ export function ImportPanel({ userId, tz }: { userId: string; tz: string }) {
 
   return (
     <div>
-      <section className="rounded-xl border bg-card p-4" aria-label="Install the import template">
+      <section className="rounded-lg border bg-card p-4" aria-label="Install the import template">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-sm font-medium">Start from the template</h2>
@@ -320,7 +320,7 @@ export function ImportPanel({ userId, tz }: { userId: string; tz: string }) {
 
       {headers.length > 0 && (
         <>
-          <section className="mt-4 rounded-xl border bg-card p-4" aria-label="Column mapping">
+          <section className="mt-4 rounded-lg border bg-card p-4" aria-label="Column mapping">
             <h2 className="text-sm font-medium">Column mapping</h2>
             <p className="mt-1 text-xs text-muted-foreground">
               Match your file's columns to FinLedger fields. Unmapped optional fields fall back to
@@ -548,7 +548,7 @@ export function ImportPanel({ userId, tz }: { userId: string; tz: string }) {
                 {postedCount > 0 && ` ${postedCount} already imported.`}
               </p>
 
-              <div className="mt-3 overflow-x-auto rounded-xl border bg-card">
+              <div className="mt-3 overflow-x-auto rounded-lg border bg-card">
                 <table className="w-full min-w-[720px] text-sm">
                   <thead>
                     <tr className="border-b bg-muted/40 text-left text-xs text-muted-foreground">

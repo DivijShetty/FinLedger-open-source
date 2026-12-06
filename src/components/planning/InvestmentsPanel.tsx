@@ -30,9 +30,9 @@ type BalanceInfo = { account_id: string; name: string; balance_paise: number };
 
 function SummaryCard({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <div className="rounded-xl border bg-card p-4">
+    <div className="rounded-lg border bg-card p-4">
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
+      <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
       <p className="mt-1 text-xs text-muted-foreground">{note}</p>
     </div>
   );
@@ -89,13 +89,13 @@ export function InvestmentsPanel({ userId, tz }: { userId: string; tz: string })
       </div>
 
       {holdings.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-8 text-center">
+        <div className="rounded-lg border border-dashed p-8 text-center">
           <p className="text-sm font-medium">No investments tracked yet</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
             Add a mutual fund, stock, FD or other asset. Contributions move money out of your bank
             into the holding — they are not spending, and they never reduce your net worth.
           </p>
-          <Button className="mt-3" onClick={() => setAdding(true)}>
+          <Button className="mt-3" variant="outline" onClick={() => setAdding(true)}>
             <Plus className="size-4" /> Add your first holding
           </Button>
         </div>
@@ -129,7 +129,7 @@ export function InvestmentsPanel({ userId, tz }: { userId: string; tz: string })
           </div>
 
           {pie.length > 0 && (
-            <section className="mt-6 rounded-xl border bg-card p-4" aria-label="Allocation">
+            <section className="mt-6 rounded-lg border bg-card p-4" aria-label="Allocation">
               <p className="text-sm font-medium">Allocation by type</p>
               <div className="mt-2 grid items-center gap-4 sm:grid-cols-[minmax(0,220px)_1fr]">
                 <div className="h-44">
@@ -179,7 +179,7 @@ export function InvestmentsPanel({ userId, tz }: { userId: string; tz: string })
             </section>
           )}
 
-          <ul className="mt-6 divide-y rounded-xl border bg-card" aria-label="Holdings">
+          <ul className="mt-6 divide-y rounded-lg border bg-card" aria-label="Holdings">
             {ordered.map((d) => {
               const h = d.holding;
               const valueLabel =

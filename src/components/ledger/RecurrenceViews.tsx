@@ -26,13 +26,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useRequestId } from "@/hooks/use-request-id";
 import { supabase } from "@/lib/supabase";
-import { formatDate, nowTime, todayISO, zonedToISO } from "@/lib/dates";
+import { formatDate, nowTime, todayISO, zonedToISO, addDaysISO } from "@/lib/dates";
 import { errorMessage, isDefinitiveError } from "@/lib/ledger";
-import { activeCurrency, formatPaise, parseRupeesToPaise } from "@/lib/money";
+import { activeCurrency, formatPaise, paiseToInput, parseRupeesToPaise } from "@/lib/money";
 import {
-  LEDGER_KEYS,
   balancesQuery,
   categoriesQuery,
+  invalidateLedger,
   upcomingQuery,
   recurrenceRulesQuery,
   type RecurrenceRule,
@@ -46,22 +46,6 @@ import {
 } from "@/lib/recurrence";
 import { cn } from "@/lib/utils";
 
-function invalidate(qc: ReturnType<typeof useQueryClient>) {
-  LEDGER_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
-}
-
-function addDays(iso: string, days: number): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y ?? 0, (m ?? 1) - 1, (d ?? 1) + days)).toISOString().slice(0, 10);
-}
-
-function paiseToInput(p: number | null): string {
-  if (p === null) return "";
-  const r = Math.floor(p / 100);
-  const f = p % 100;
-  return f === 0 ? String(r) : `${r}.${String(f).padStart(2, "0")}`;
-}
-
 export function UpcomingList({ userId, tz }: { userId: string; tz: string }) {
   const qc = useQueryClient();
   const { data, isLoading, isError, refetch } = useQuery(upcomingQuery(userId));
@@ -74,9 +58,8 @@ export function UpcomingList({ userId, tz }: { userId: string; tz: string }) {
   const skip = async () => {
     if (!skipping) return;
     setBusy(true);
-    const { error } = await supabaseCall({
-      name: "skip_occurrence",
-      args: { p_occurrence_id: skipping.occurrence_id },
+    const { error } = await supabase.rpc("skip_occurrence", {
+      p_occurrence_id: skipping.occurrence_id,
     });
     setBusy(false);
     if (error) {
@@ -84,7 +67,7 @@ export function UpcomingList({ userId, tz }: { userId: string; tz: string }) {
       return;
     }
     setSkipping(null);
-    invalidate(qc);
+    invalidateLedger(qc);
     toast.success("Scheduled payment skipped");
   };
 
@@ -96,7 +79,7 @@ export function UpcomingList({ userId, tz }: { userId: string; tz: string }) {
     );
   if (isError)
     return (
-      <div className="rounded-xl border p-6 text-sm">
+      <div className="rounded-lg border p-6 text-sm">
         Couldn't load upcoming activity.{" "}
         <Button variant="link" onClick={() => refetch()}>
           Try again
@@ -105,7 +88,7 @@ export function UpcomingList({ userId, tz }: { userId: string; tz: string }) {
     );
   if (!data || data.length === 0)
     return (
-      <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
+      <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
         Nothing scheduled yet. Add an income or bill with <strong>Repeat</strong> turned on.
       </p>
     );
@@ -115,7 +98,7 @@ export function UpcomingList({ userId, tz }: { userId: string; tz: string }) {
       <p className="mb-2 text-xs text-muted-foreground">
         Scheduled items do not affect balances until they are posted.
       </p>
-      <ul className="divide-y rounded-xl border bg-card">
+      <ul className="divide-y rounded-lg border bg-card">
         {data.map((row) => {
           const due = new Date(row.due_at).getTime() < Date.now();
           return (
@@ -245,9 +228,10 @@ function ConfirmDialog({ row, onClose }: { row: RecurringUpcoming; onClose: () =
       return;
     }
     setPending(true);
-    const { error: rpcError } = await supabaseCall({
-      name: "confirm_occurrence",
-      args: { p_request_id: requestId, p_occurrence_id: row.occurrence_id, p_amount_paise: paise },
+    const { error: rpcError } = await supabase.rpc("confirm_occurrence", {
+      p_request_id: requestId,
+      p_occurrence_id: row.occurrence_id,
+      p_amount_paise: paise,
     });
     setPending(false);
     if (rpcError) {
@@ -255,7 +239,7 @@ function ConfirmDialog({ row, onClose }: { row: RecurringUpcoming; onClose: () =
       setError(errorMessage(rpcError));
       return;
     }
-    invalidate(qc);
+    invalidateLedger(qc);
     toast.success(isSipOccurrence(row) ? "SIP contribution recorded" : "Occurrence recorded");
     onClose();
   };
@@ -333,14 +317,11 @@ function EarlyRecordDialog({ row, onClose }: { row: RecurringUpcoming; onClose: 
       return;
     }
     setPending(true);
-    const { error: rpcError } = await supabaseCall({
-      name: "confirm_occurrence",
-      args: {
-        p_request_id: requestId,
-        p_occurrence_id: row.occurrence_id,
-        p_amount_paise: paise,
-        p_occurred_at: occurredAt,
-      },
+    const { error: rpcError } = await supabase.rpc("confirm_occurrence", {
+      p_request_id: requestId,
+      p_occurrence_id: row.occurrence_id,
+      p_amount_paise: paise,
+      p_occurred_at: occurredAt,
     });
     setPending(false);
     if (rpcError) {
@@ -348,7 +329,7 @@ function EarlyRecordDialog({ row, onClose }: { row: RecurringUpcoming; onClose: 
       setError(errorMessage(rpcError));
       return;
     }
-    invalidate(qc);
+    invalidateLedger(qc);
     toast.success("Recorded now; the scheduled date is kept for reconciliation");
     onClose();
   };
@@ -417,22 +398,22 @@ function EarlyRecordDialog({ row, onClose }: { row: RecurringUpcoming; onClose: 
 
 function PostponeDialog({ row, onClose }: { row: RecurringUpcoming; onClose: () => void }) {
   const qc = useQueryClient();
-  const [to, setTo] = useState(() => addDays(row.scheduled_date ?? row.local_date, 1));
+  const [to, setTo] = useState(() => addDaysISO(row.scheduled_date ?? row.local_date, 1));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async () => {
     setPending(true);
-    const { error: rpcError } = await supabaseCall({
-      name: "postpone_occurrence",
-      args: { p_occurrence_id: row.occurrence_id, p_to: to },
+    const { error: rpcError } = await supabase.rpc("postpone_occurrence", {
+      p_occurrence_id: row.occurrence_id,
+      p_to: to,
     });
     setPending(false);
     if (rpcError) {
       setError(errorMessage(rpcError));
       return;
     }
-    invalidate(qc);
+    invalidateLedger(qc);
     toast.success("Payment moved");
     onClose();
   };
@@ -451,7 +432,7 @@ function PostponeDialog({ row, onClose }: { row: RecurringUpcoming; onClose: () 
           <Input
             id="occ-date"
             type="date"
-            min={addDays(row.local_date, 1)}
+            min={addDaysISO(row.local_date, 1)}
             value={to}
             onChange={(e) => setTo(e.target.value)}
             className="mt-1"
@@ -490,16 +471,16 @@ export function RulesList({ userId, tz }: { userId: string; tz: string }) {
 
   const setStatus = async (rule: RecurrenceRule, status: "active" | "paused" | "ended") => {
     setBusy(true);
-    const { error } = await supabaseCall({
-      name: "set_recurrence_status",
-      args: { p_rule_id: rule.id, p_status: status },
+    const { error } = await supabase.rpc("set_recurrence_status", {
+      p_rule_id: rule.id,
+      p_status: status,
     });
     setBusy(false);
     if (error) {
       toast.error(errorMessage(error));
       return;
     }
-    invalidate(qc);
+    invalidateLedger(qc);
     toast.success(
       status === "paused"
         ? "Repeating item paused"
@@ -517,7 +498,7 @@ export function RulesList({ userId, tz }: { userId: string; tz: string }) {
     );
   if (isError)
     return (
-      <div className="rounded-xl border p-6 text-sm">
+      <div className="rounded-lg border p-6 text-sm">
         Couldn't load repeating items.{" "}
         <Button variant="link" onClick={() => refetch()}>
           Try again
@@ -526,14 +507,14 @@ export function RulesList({ userId, tz }: { userId: string; tz: string }) {
     );
   if (!rules || rules.length === 0)
     return (
-      <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
+      <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
         Nothing repeats yet. Turn on <strong>Repeat</strong> while adding an income or bill.
       </p>
     );
 
   return (
     <>
-      <ul className="divide-y rounded-xl border bg-card">
+      <ul className="divide-y rounded-lg border bg-card">
         {rules.map((rule) => {
           const nextDate = next.get(rule.id);
           const isSip = rule.investment_id !== null;
@@ -630,6 +611,7 @@ export function RulesList({ userId, tz }: { userId: string; tz: string }) {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
+              variant="destructive"
               disabled={busy}
               onClick={(e) => {
                 e.preventDefault();
@@ -643,43 +625,4 @@ export function RulesList({ userId, tz }: { userId: string; tz: string }) {
       </AlertDialog>
     </>
   );
-}
-
-type RecurrenceCall =
-  | { name: "skip_occurrence"; args: { p_occurrence_id: string } }
-  | {
-      name: "confirm_occurrence";
-      args: {
-        p_request_id: string;
-        p_occurrence_id: string;
-        p_amount_paise: number;
-        p_occurred_at?: string;
-      };
-    }
-  | { name: "postpone_occurrence"; args: { p_occurrence_id: string; p_to: string } }
-  | {
-      name: "set_recurrence_status";
-      args: { p_rule_id: string; p_status: "active" | "paused" | "ended" };
-    };
-
-// Thin wrapper so the wrappers above stay readable.
-async function supabaseCall(call: RecurrenceCall): Promise<{ error: unknown }> {
-  switch (call.name) {
-    case "skip_occurrence": {
-      const { error } = await supabase.rpc("skip_occurrence", call.args);
-      return { error };
-    }
-    case "confirm_occurrence": {
-      const { error } = await supabase.rpc("confirm_occurrence", call.args);
-      return { error };
-    }
-    case "postpone_occurrence": {
-      const { error } = await supabase.rpc("postpone_occurrence", call.args);
-      return { error };
-    }
-    case "set_recurrence_status": {
-      const { error } = await supabase.rpc("set_recurrence_status", call.args);
-      return { error };
-    }
-  }
 }

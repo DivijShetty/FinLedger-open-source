@@ -3,6 +3,8 @@
 // (numeric(5,2)). Every division rounds half up, the convention used by the
 // local SQL helpers, so estimates are deterministic and reproducible.
 
+import { daysBetween } from "@/lib/dates";
+
 export type EmiFrequency = "weekly" | "monthly" | "quarterly" | "yearly";
 
 export const EMI_FREQUENCIES: { value: EmiFrequency; label: string; periodsPerYear: number }[] = [
@@ -90,14 +92,6 @@ export function accrueInterestPaise(
     10_000n * 365n,
   );
   return Number(interest);
-}
-
-/** Calendar days between two YYYY-MM-DD dates (may be negative). */
-export function daysBetween(fromISO: string, toISO: string): number {
-  const from = Date.parse(`${fromISO}T00:00:00Z`);
-  const to = Date.parse(`${toISO}T00:00:00Z`);
-  if (Number.isNaN(from) || Number.isNaN(to)) return 0;
-  return Math.round((to - from) / 86_400_000);
 }
 
 /**

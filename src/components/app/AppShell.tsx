@@ -11,7 +11,7 @@ import { LedgerSheetContext, type QuickAddPreset } from "@/components/ledger/Led
 import { supabase } from "@/lib/supabase";
 import { errorMessage } from "@/lib/ledger";
 import { isMissingRecurrenceBackend } from "@/lib/recurrence";
-import { LEDGER_KEYS, type TxnRow } from "@/lib/queries";
+import { invalidateLedger, type TxnRow } from "@/lib/queries";
 import { preferencesQuery, profileQuery } from "@/lib/queries";
 import {
   DEFAULT_DATE_FORMAT,
@@ -75,7 +75,7 @@ function useRecurrenceCatchUp() {
     const sync = () =>
       supabase.rpc("recurrence_sync").then(({ error }) => {
         if (!error) {
-          LEDGER_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+          invalidateLedger(qc);
           return;
         }
         // A database without the F04 migration simply has no recurring data yet.
@@ -127,11 +127,17 @@ export function AppShell({ userId }: { userId: string }) {
   const primary = NAV_ITEMS.filter((i) => MOBILE_PRIMARY.includes(i.to));
   const rest = NAV_ITEMS.filter((i) => !MOBILE_PRIMARY.includes(i.to));
   const { pathname } = useRouterState({ select: (s) => s.location });
-  const showFab = !pathname.startsWith("/settings");
+  const showFab = !pathname.startsWith("/settings") && !pathname.startsWith("/transactions");
 
   return (
     <LedgerSheetContext.Provider value={api}>
       <div className="min-h-screen bg-background">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:shadow-md focus:outline-2 focus:outline-ring"
+        >
+          Skip to content
+        </a>
         <aside
           className="fixed inset-y-0 left-0 hidden w-56 flex-col border-r border-sidebar-border bg-sidebar md:flex"
           aria-label="Main navigation"
@@ -140,14 +146,14 @@ export function AppShell({ userId }: { userId: string }) {
             <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
               <Landmark className="size-4" />
             </div>
-            <span className="font-semibold">FinLedger</span>
+            <span className="font-semibold tracking-tight">FinLedger</span>
           </div>
           <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
             {NAV_ITEMS.map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
-                className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground/80 transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 activeProps={{
                   className: "bg-sidebar-accent font-medium text-sidebar-accent-foreground",
                 }}
@@ -181,11 +187,21 @@ export function AppShell({ userId }: { userId: string }) {
             <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
               <Landmark className="size-4" />
             </div>
-            <span className="font-semibold">FinLedger</span>
+            <span className="font-semibold tracking-tight">FinLedger</span>
             <Button
               variant="ghost"
               size="icon"
               className="ml-auto"
+              onClick={signOut}
+              disabled={signingOut}
+              aria-label="Sign out"
+              title="Sign out"
+            >
+              <LogOut />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
               onClick={() => setMoreOpen(true)}
               aria-label="Open profile and More menu"
               title="Profile and More"
@@ -193,7 +209,11 @@ export function AppShell({ userId }: { userId: string }) {
               <UserRound />
             </Button>
           </header>
-          <main className="finledger-content mx-auto w-full max-w-6xl px-4 pb-24 pt-5 md:px-8 md:pb-20 md:pt-6">
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="finledger-content mx-auto w-full max-w-6xl px-4 pb-24 pt-5 md:px-8 md:pb-20 md:pt-6"
+          >
             <Outlet />
           </main>
         </div>

@@ -34,7 +34,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import { formatMonth } from "@/lib/dates";
 import { EntryValidationError, errorMessage } from "@/lib/ledger";
-import { activeCurrency, formatPaise, parseRupeesToPaise } from "@/lib/money";
+import { activeCurrency, formatPaise, paiseToInput, parseRupeesToPaise } from "@/lib/money";
 import { budgetProgress, type BudgetState } from "@/lib/loans";
 import { budgetSpendingQuery, budgetsQuery, categoriesQuery, type BudgetRow } from "@/lib/queries";
 import { cn, sortWithOtherLast } from "@/lib/utils";
@@ -157,7 +157,7 @@ export function BudgetsPanel({
 
       <section aria-label="Overall monthly budget">
         {overall ? (
-          <div className="rounded-xl border bg-card p-4">
+          <div className="rounded-lg border bg-card p-4">
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
               <div className="min-w-0">
                 <p className="text-xs text-muted-foreground">Overall limit</p>
@@ -188,7 +188,7 @@ export function BudgetsPanel({
             </div>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-4">
             <div>
               <p className="text-sm font-medium">No overall limit for {formatMonth(month, tz)}</p>
               <p className="text-xs text-muted-foreground">
@@ -210,11 +210,11 @@ export function BudgetsPanel({
           </span>
         </div>
         {categoryBudgets.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+          <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
             No category limits this month. They're optional.
           </p>
         ) : (
-          <ul className="divide-y rounded-xl border bg-card">
+          <ul className="divide-y rounded-lg border bg-card">
             {categoryBudgets.map((budget) => {
               const spent = spending?.byCategoryPaise[budget.category_id ?? ""] ?? 0;
               const progress = budgetProgress(spent, budget.amount_paise);
@@ -305,12 +305,6 @@ export function BudgetsPanel({
       </AlertDialog>
     </div>
   );
-}
-
-function paiseToInput(paise: number): string {
-  const rupees = Math.floor(paise / 100);
-  const fraction = paise % 100;
-  return fraction === 0 ? String(rupees) : `${rupees}.${String(fraction).padStart(2, "0")}`;
 }
 
 function BudgetDialog({

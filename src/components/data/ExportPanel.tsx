@@ -195,7 +195,7 @@ export function ExportPanel({ userId, tz }: { userId: string; tz: string }) {
 
   return (
     <div>
-      <section className="rounded-xl border bg-card p-4" aria-label="Transaction export filters">
+      <section className="rounded-lg border bg-card p-4" aria-label="Transaction export filters">
         <h2 className="text-sm font-medium">Transaction filters</h2>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <div>
@@ -366,7 +366,7 @@ function ExportCard({
   action: ReactNode;
 }) {
   return (
-    <div className="rounded-xl border bg-card p-4">
+    <div className="rounded-lg border bg-card p-4">
       <div className="flex items-center gap-2 text-muted-foreground">
         {icon}
         <h3 className="text-sm font-medium text-foreground">{title}</h3>

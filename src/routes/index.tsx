@@ -1,16 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import {
-  ArrowLeftRight,
-  ChartPie,
-  Github,
-  Landmark,
-  Repeat,
-  ShieldCheck,
-  Target,
-  TrendingUp,
-  Wallet,
-} from "lucide-react";
+import { Github, Landmark, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabase";
 import {
@@ -24,32 +14,26 @@ import {
 
 const FEATURES = [
   {
-    icon: Wallet,
     title: "Accounts and balances",
     body: "Bank, cash, cards and wallets, with balances calculated from your records.",
   },
   {
-    icon: ArrowLeftRight,
     title: "One entry flow",
     body: "Record expenses, income, transfers and refunds in one place.",
   },
   {
-    icon: ChartPie,
     title: "Budgets and categories",
     body: "Plan monthly spending and organise transactions by category.",
   },
   {
-    icon: Repeat,
     title: "Recurring activity",
     body: "Keep salaries, rent and subscriptions on schedule.",
   },
   {
-    icon: TrendingUp,
     title: "Loans and investments",
     body: "Follow repayments, contributions and withdrawals alongside your accounts.",
   },
   {
-    icon: Target,
     title: "Goals and reports",
     body: "Monitor savings goals, monthly activity and spending breakdowns.",
   },
@@ -122,18 +106,14 @@ function LandingPage() {
       </header>
 
       <main>
-        <section className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
-          <p className="text-sm font-medium text-primary">Open-source personal finance</p>
-          <h1 className="mt-3 max-w-3xl text-4xl font-semibold text-balance sm:text-5xl">
-            FinLedger
-          </h1>
-          <p className="mt-4 max-w-2xl text-xl font-medium text-balance">
+        <section className="mx-auto w-full max-w-5xl px-4 pb-12 pt-12 sm:px-6 sm:pb-16 sm:pt-20">
+          <h1 className="max-w-3xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
             One private ledger for everything you earn, spend and save.
-          </p>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
+          </h1>
+          <p className="mt-4 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">
             Accounts, spending, budgets and investments. Free and open source, with Google sign-in.
           </p>
-          <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="mt-7 flex flex-col gap-2 sm:flex-row sm:items-center">
             <Button asChild size="lg">
               <Link to="/login">Continue with Google</Link>
             </Button>
@@ -144,51 +124,53 @@ function LandingPage() {
               </a>
             </Button>
           </div>
-          <p className="mt-4 flex items-start gap-2 text-xs text-muted-foreground">
+          <p className="mt-5 flex items-start gap-2 text-xs text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-4 shrink-0" />
             Your records stay private to your account. FinLedger never reads Gmail.
           </p>
         </section>
 
         <section aria-labelledby="features-heading" className="border-t">
-          <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
-            <h2 id="features-heading" className="text-2xl font-semibold tracking-tight">
-              Everything in one ledger
-            </h2>
-            <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mx-auto grid w-full max-w-5xl gap-8 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] lg:gap-16">
+            <div>
+              <h2 id="features-heading" className="text-2xl font-semibold tracking-tight">
+                Everything in one ledger
+              </h2>
+            </div>
+            <dl className="divide-y border-y">
               {FEATURES.map((feature) => (
-                <li key={feature.title} className="rounded-lg border bg-card p-4">
-                  <feature.icon className="size-5 text-primary" aria-hidden="true" />
-                  <h3 className="mt-2 text-sm font-semibold">{feature.title}</h3>
-                  <p className="mt-1 text-sm leading-5 text-muted-foreground">{feature.body}</p>
-                </li>
+                <div
+                  key={feature.title}
+                  className="grid gap-1 py-4 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] sm:gap-6"
+                >
+                  <dt className="text-sm font-medium">{feature.title}</dt>
+                  <dd className="text-sm leading-6 text-muted-foreground">{feature.body}</dd>
+                </div>
               ))}
-            </ul>
+            </dl>
           </div>
         </section>
 
         <section aria-labelledby="open-source-heading" className="border-t">
-          <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
-            <div>
-              <h2 id="open-source-heading" className="text-2xl font-semibold tracking-tight">
-                Open source and self-hostable
-              </h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-                MIT licensed. Explore the code, contribute on GitHub or run your own instance.
-              </p>
-              <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                <a
-                  href={GITHUB_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 font-medium text-primary underline-offset-4 hover:underline"
-                >
-                  <Github className="size-4" />
-                  DivijShetty/FinLedger-open-source
-                </a>
-                <span className="text-muted-foreground">MIT licence</span>
-              </p>
-            </div>
+          <div className="mx-auto w-full max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
+            <h2 id="open-source-heading" className="text-2xl font-semibold tracking-tight">
+              Open source and self-hostable
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+              MIT licensed. Explore the code, contribute on GitHub or run your own instance.
+            </p>
+            <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+              <a
+                href={GITHUB_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 font-medium text-primary underline-offset-4 hover:underline"
+              >
+                <Github className="size-4" />
+                DivijShetty/FinLedger-open-source
+              </a>
+              <span className="text-muted-foreground">MIT licence</span>
+            </p>
           </div>
         </section>
       </main>
