@@ -1,34 +1,38 @@
 # FinLedger
 
-Membership-gated personal finance ledger, multi-user by design. Built on
-TanStack Start and Supabase. A hosted edition runs in `single_owner`
-registration mode (closed); self-hosting steps are in
-[docs/self-hosting.md](docs/self-hosting.md).
+A membership-gated personal finance ledger for multiple independent users. A
+hosted edition runs in `single_owner` registration mode (closed); self-hosting
+steps are in [docs/self-hosting.md](docs/self-hosting.md). Built on TanStack
+Start and Supabase.
 
-## Architecture
+## Features
 
-- **TanStack Start 1.168** — file-based routing under `src/routes/`. The root shell is
-  `src/routes/__root.tsx`; the SSR error wrapper is `src/server.ts` (selected via
-  `tanstackStart.server.entry` in `vite.config.ts`). Do not create `src/pages/`,
-  `app/layout.tsx` or other Next.js/Remix conventions.
-- **Client-only auth gate** — the Supabase session lives in browser storage, so the
-  protected subtree `src/routes/_authenticated/` runs with `ssr: false`. Pages with the
-  app chrome live under `_authenticated/_shell/`.
-- **Build** — Vite 8 with nitro producing a Cloudflare Worker in `.output`.
-  `vite.config.ts` is wrapped by `@lovable.dev/vite-tanstack-config`, which already
-  registers the TanStack Start, React, Tailwind, tsconfig-paths and nitro plugins;
-  adding them again breaks the build.
-- **Data** — Supabase Postgres. Money is integer paise (`bigint` / number), never
-  floats. One ledger: `transactions` + `transaction_entries`, balances always derived
-  from the `account_balances` view. Writes go only through public invoker wrappers
-  (`post_transaction`, `update_transaction`, `void_transaction`, `complete_onboarding`,
-  `create_account`) over SECURITY DEFINER implementations in the non-exposed `private`
-  schema. Clients have no write grants on ledger tables.
-- **Access** — fail-closed, membership-gated multi-user authorization. Admission
-  comes from `app_allowlist`, an invite or the registration mode; ongoing access
-  requires an active `app_memberships` row and a confirmed email. Everyone else
-  lands on `/restricted`. Production stays in `single_owner` mode.
-- **UI** — React 19, Tailwind CSS 4, shadcn/ui components in `src/components/ui/`.
+- One double-entry ledger for income, expenses, transfers and refunds, with
+  all balances derived from posted entries.
+- Accounts with derived balances; liabilities (credit cards, loans) shown as
+  amounts owed.
+- Recurring income and expenses with confirm, edit, skip and postpone.
+- Budgets, loans with repayment schedules, investments and savings goals.
+- Analytics, monthly summaries and CSV, XLSX and JSON export; CSV import.
+- Google sign-in, membership-gated multi-user isolation and per-user data.
+- Installable PWA with an offline shell; ledger data is never cached.
+- DD/MM/YYYY dates and INR formatting with Indian digit grouping.
+
+## Stack
+
+- **Runtime:** TanStack Start (React 19) with file-based routing and Vite 8;
+  Nitro produces a Cloudflare Worker.
+- **Data:** Supabase PostgreSQL. Money is integer paise (`bigint` in Postgres,
+  `number` in TypeScript). Writes go only through RPC wrappers over
+  `SECURITY DEFINER` implementations; clients have no write grants on ledger
+  tables.
+- **Access:** fail-closed, membership-gated authorization. Admission comes from
+  the allowlist, an invite or the registration mode; ongoing access requires an
+  active membership and a confirmed email.
+- **UI:** Tailwind CSS 4 and shadcn/ui primitives in `src/components/ui/`.
+
+See [docs/architecture.md](docs/architecture.md) for the data model,
+authorization design, routes and browser metadata.
 
 ## Repository layout
 
@@ -37,17 +41,15 @@ src/routes/                 file-based routes (TanStack Start)
 src/components/app|ui|ledger  shell, primitives, ledger sheets
 src/lib/                    money, dates (DD/MM/YYYY, Asia/Kolkata), queries,
                             portable Supabase client (supabase.ts)
-src/integrations/supabase/  generated clients + types (Lovable-owned, do not edit)
+src/integrations/supabase/  generated clients + types (do not edit)
 supabase/migrations/        22 append-only SQL migrations
 supabase/tests/             bare-Postgres, local-stack and rollback-only suites
 docs/                       architecture, privacy, self-hosting, public release
-AGENTS.md                   architecture rules + database operations policy
 ```
 
 ## Documentation
 
-- [Product requirements](docs/product-requirements.md)
-- [Architecture](docs/architecture.md) — includes routes, assets and browser metadata
+- [Architecture](docs/architecture.md) — data model, security model, routes and assets
 - [Privacy and deletion](docs/privacy-and-deletion.md)
 - [Self-hosting guide](docs/self-hosting.md)
 - [Public release policy](docs/public-release.md)
@@ -65,12 +67,8 @@ AGENTS.md                   architecture rules + database operations policy
 
 ```sh
 bun install --frozen-lockfile
-bun run dev          # Vite dev server (URL printed on startup)
-bun run typecheck    # tsc --noEmit — vite build does NOT typecheck
-bun run lint         # ESLint 9 + Prettier (eslint-plugin-prettier)
-bun run test         # Vitest unit tests
-bun run build        # production build to .output
-bun run format       # Prettier over handwritten files (generated files ignored)
+cp .env.example .env   # fill in your Supabase URL and publishable key
+bun run dev            # Vite dev server (URL printed on startup)
 ```
 
 | Script                | Purpose                                      |
@@ -79,71 +77,93 @@ bun run format       # Prettier over handwritten files (generated files ignored)
 | `build`               | Nitro/Cloudflare Worker build                |
 | `typecheck`           | `tsc --noEmit` (strict, `noImplicitReturns`) |
 | `lint`                | `eslint .` — must exit 0                     |
-| `test` / `test:watch` | Vitest                                       |
+| `test` / `test:watch` | Vitest unit tests                            |
 | `format`              | Prettier write                               |
 
-Generated files (`src/routeTree.gen.ts`, `src/integrations/supabase/{types,client,client.server,auth-middleware,previewAuthStorage}.ts`)
+`vite build` does not typecheck; run `typecheck`, `lint` and `test` before
+committing. Generated files (`src/routeTree.gen.ts`,
+`src/integrations/supabase/{types,client,client.server,auth-middleware,previewAuthStorage}.ts`)
 are excluded from Prettier/ESLint formatting but remain inside `tsc` checking.
 
-## Environment
+## Configuration
 
-Copy `.env.example` to `.env` and fill in your Supabase URL and publishable
-key. `.env` is untracked. `src/lib/supabase.ts` reads `VITE_SUPABASE_URL` and
-`VITE_SUPABASE_PUBLISHABLE_KEY`, validates them, and refuses to start on
-missing, malformed or privileged values; there is no hardcoded fallback.
+`.env.example` documents the variable names. `src/lib/supabase.ts` reads
+`VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, validates them, and
+refuses to start on missing, malformed or privileged values; there is no
+hardcoded fallback. Server-side helpers read `SUPABASE_URL` and
+`SUPABASE_PUBLISHABLE_KEY` in server contexts.
 
-Never add `SUPABASE_SERVICE_ROLE_KEY`, database passwords or similar secrets to
-any tracked file. Server-side secrets belong in your host's secret store or the
-local process environment.
+Never add `SUPABASE_SERVICE_ROLE_KEY`, database passwords, OAuth client secrets
+or other secret values to any tracked file. Server-side secrets belong in the
+host's secret store or the local process environment.
 
 ## Authentication setup
 
 Sign-in uses Google OAuth through Supabase (`signInWithOAuth`, redirect to
-`window.location.origin` — there is no callback route; Supabase returns the session
-in the URL fragment). For a given environment (local or deployed), configure:
+`window.location.origin` — there is no callback route; Supabase returns the
+session in the URL fragment). For a given environment, configure:
 
-1. **Supabase → Authentication → URL Configuration** — Site URL and Redirect URLs
-   must include the exact origin, e.g. `http://localhost:8080` for local dev and the
-   deployed origin. Wildcards are not needed while registration stays closed.
-2. **Supabase → Authentication → Providers → Google** — enabled with the Google client
-   ID/secret; the Google Cloud OAuth client's authorized redirect URI is
+1. **Supabase → Authentication → URL Configuration** — Site URL and Redirect
+   URLs must include the exact origin, e.g. `http://localhost:8080` for local
+   development and the deployed origin. Wildcards are not needed while
+   registration stays closed.
+2. **Supabase → Authentication → Providers → Google** — enabled with the Google
+   client ID/secret; the Google Cloud OAuth client's authorized redirect URI is
    `https://<project-ref>.supabase.co/auth/v1/callback`.
-3. **Owner allowlist** — the owner's email must exist in `public.app_allowlist`
-   (administrator-managed in the Supabase dashboard; the table has no client grants).
+3. **Initial owner** — the first user's email must exist in
+   `public.app_allowlist` (administrator-managed; the table has no client
+   grants).
 
-Manual verification: open `/`, sign in with the owner Google account, confirm the
-dashboard loads; sign in with any other Google account and confirm `/restricted`.
+After sign-in the app checks membership server-side and sends unadmitted users
+to `/restricted`. Registration modes are described in
+[docs/self-hosting.md](docs/self-hosting.md).
 
-## Database safety policy
+## Database operations
 
-Treat any project holding real financial records with care. The full policy
-lives in `AGENTS.md`; in short:
+Treat any project holding real financial records with care.
 
-- Live-project work is **read-only inspection only** (schema, policies, advisors,
-  counts, derived balances). Any INSERT/UPDATE/DELETE, migration, grant or auth
-  change needs the operator's explicit approval.
+- Live-project work is **read-only inspection only** (schema, policies,
+  advisors, counts, derived balances). Any INSERT/UPDATE/DELETE, migration,
+  grant or auth change requires the operator's explicit approval.
 - Never reset a live project, delete financial records, repeat onboarding or
   create synthetic records there.
-- Schema replay, integration and concurrency tests run against a disposable local
-  Postgres 17 built verbatim from `supabase/migrations/` (see
-  `supabase/tests/f02_local.py`), never against a live project.
-- For the hosted edition, request schema changes through Lovable rather than
-  editing `supabase/migrations/` by hand.
+- Schema replay, integration and concurrency tests run against a disposable
+  local Postgres 17 built verbatim from `supabase/migrations/`, never against a
+  live project. See [supabase/tests/README.md](supabase/tests/README.md).
+- Schema changes are applied through a reviewed migration; do not hand-edit
+  applied migrations.
 
-## Workflow: Lovable, GitHub and Qoder
+## Testing
 
-- **Lovable** is the primary editor. Its changes are committed straight to this
-  repository, and commits pushed to `main` sync back into Lovable.
-- **Never rewrite published history** — no force pushes, no rebasing/amending/squashing
-  commits that are already pushed; it breaks Lovable's project history.
-- Keep `main` in a working state: `typecheck`, `lint` and `test` must pass before a push.
-- **Qoder** handles local verification, hardening and documentation. Architecture and
-  database rules in `AGENTS.md` apply to every agent and editor working on this repo.
-- Files whose header says "automatically generated" are Lovable-owned: never edit them.
+```sh
+bun run test                      # unit tests
+python supabase/tests/f02_local.py   # security regression on disposable Postgres
+```
 
-## Status
+The database suites require an isolated local environment and are listed in
+[supabase/tests/README.md](supabase/tests/README.md).
 
-Feature-complete for the current scope. Verification: TypeScript 0 errors,
-ESLint 0 errors and 0 warnings, Vitest 145/145, production build passes. The
-isolated database suites are listed in
-[Architecture §8](docs/architecture.md#8-verification-surfaces).
+## Contribution guidelines
+
+- Keep ledger invariants, idempotency, ownership checks and auditability intact;
+  UI convenience must never weaken them.
+- Never rely on frontend filtering for authorization, and never claim
+  end-to-end encryption or operator-inaccessible storage.
+- Add regression coverage for behavior changes: unit tests for frontend and
+  library code, and the relevant database suite for SQL or policy changes.
+- Run `typecheck`, `lint` and `test` before committing, and keep the branch in a
+  working state.
+
+## Generated files
+
+Files whose header says they are automatically generated
+(`src/routeTree.gen.ts` and the Supabase integrations) are owned by the tooling
+that emits them; never edit them by hand. `vite.config.ts` is wrapped by
+`@lovable.dev/vite-tanstack-config`, which registers the TanStack Start, React,
+Tailwind, tsconfig-paths and nitro plugins; adding them again breaks the build.
+Keep secrets in the platform secret store, never in the repository or browser
+code.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

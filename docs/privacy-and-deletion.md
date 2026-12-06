@@ -1,15 +1,15 @@
-# Privacy and account deletion review
+# Privacy and account deletion
 
 Sanitized description of who can access FinLedger data, the foreign-key rules
-that shape deletion, and the implemented self-service deletion workflow. It
-contains no real financial data, no personal email addresses and no credentials.
+that shape deletion, and the self-service deletion workflow. It contains no real
+financial data, no personal email addresses and no credentials.
 
 ## 1. Administrator access model
 
 | Actor | Access | Enforced by |
 | --- | --- | --- |
 | Application user | Own rows only | RLS `user_id = auth.uid() AND private.is_allowed()` plus owner checks in RPCs |
-| Another application user | None (empty result sets, rejected writes) | RLS + RPC ownership checks (verified over HTTP) |
+| Another application user | None (empty result sets, rejected writes) | RLS + RPC ownership checks |
 | Anonymous visitor | No rows; RLS default-deny on every table | RLS with `to authenticated` policies only |
 | Project owner / operator with dashboard or service-role access | **Everything** | Bypasses RLS and RPC checks by design |
 | Platform provider | Encrypted storage, backups, logs | Provider controls |
@@ -55,22 +55,18 @@ Consequences:
 3. Transactions block category deletion, so categories cannot go first.
 4. Deleting `auth.users` cascades memberships and nulls invite history but does
    **not** bypass the ledger restrictions above.
-5. `invites` rows retain the invited email address by design (no token needed
-   because Google sign-in proves the address); a deletion workflow should purge
-   unconsumed/consumed rows for that address if the operator wants the email
-   erased.
+5. `invites` rows retain the invited email address by design (no token is
+   needed because Google sign-in proves the address); an operator who wants the
+   email erased can remove those rows.
 
-This ordering was exercised in the multi-user suite (synthetic data): delete
-transactions (entries cascade with them) → accounts → categories → profile →
-`auth.users`.
+The deletion routine follows this order: transactions (entries cascade with
+them) → accounts → categories → profile → `auth.users`.
 
-## 4. Deletion workflow (implemented in F08-B, gate tightened in F08-C)
+## 4. Deletion workflow
 
-Migration `20261205140000_f08b_account_deletion.sql` exposes
-`public.delete_my_account(p_email, p_phrase)` (SECURITY INVOKER wrapper over a
-`private` SECURITY DEFINER implementation). It is reachable from Settings →
-“Delete account”. Migration `20261205150000_f08c_session_bound_deletion.sql`
-replaces only the reauthentication check (safeguard 3 below).
+`public.delete_my_account(p_email, p_phrase)` is a SECURITY INVOKER wrapper over
+a `private` SECURITY DEFINER implementation, reachable from Settings →
+“Delete account”.
 
 Safeguards:
 
@@ -104,10 +100,9 @@ email erased can remove those rows. A deleted user who is still on the
 allowlist could sign in again and receive a new, empty account; deletion does
 not by itself ban the address.
 
-Operator-initiated deletion (for a user who cannot sign in) is still the same
-function applied by a trusted operator, or the README's admin procedure; the
-user-facing path is preferred because it requires the user's own recent
-credentials.
+Operator-initiated deletion for a user who cannot sign in uses the same
+function under operator control; the user-facing path is preferred because it
+requires the user's own recent credentials.
 
 ## 5. Backup and retention caveats
 
@@ -117,8 +112,7 @@ credentials.
   checkpoints after 91 days from creation.
 - Deletion in the live database does not erase copies already held in
   encrypted backups; those copies remain until their retention period expires.
-- Recovery is manual. Restore verification is currently pending, and
-  continuous point-in-time recovery is not configured.
+- Recovery is manual. Continuous point-in-time recovery is not configured.
 - Request logs, gateway logs and auth logs may also retain identifiers for
   their own retention windows.
 - Because there is no E2E encryption, backups are readable by the operator too.

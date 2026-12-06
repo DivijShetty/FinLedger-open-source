@@ -100,7 +100,7 @@ The app starts OAuth with `redirectTo = window.location.origin`, so Supabase
 must allow the origins you serve from:
 
 - Authentication → URL Configuration → **Site URL**: your deployment origin
-  (for example `https://app.example.com`).
+  (for example `https://finance.example.com`).
 - **Additional Redirect URLs**: every other origin you use, for example
   `http://localhost:8080` or `http://127.0.0.1:5173`.
 
@@ -165,11 +165,10 @@ cp .env.example .env.local
 bun run dev
 ```
 
-The repository tracks a `.env` template containing the original hosted
-project's public values (a documented Lovable exception; it holds no secrets).
-Vite loads `.env.local` in every mode and it takes precedence over `.env`, so a
-local Supabase CLI stack (`http://127.0.0.1:54321`, publishable key from
-`supabase status`) works for both `bun run dev` and `bun run build`.
+`.env` is untracked; `.env.example` documents the variable names. Vite loads
+`.env.local` in every mode, so a local Supabase CLI stack
+(`http://127.0.0.1:54321`, publishable key from `supabase status`) works for
+both `bun run dev` and `bun run build`.
 All `VITE_*` values are inlined into the browser bundle at build time. The
 application refuses to start (with an explicit error listing the missing
 variables) when configuration is absent, malformed, non-HTTP(S), or when a
@@ -257,9 +256,9 @@ before and after. Test restores on a disposable project first.
 Only public values belong in `.env`. Secrets (database password, service-role
 key, OAuth client secret) live in the platform's secret store.
 
-## Least-privilege notes (migration 008)
+## Least-privilege notes
 
-The final migration removes client `TRUNCATE`/`TRIGGER`/`REFERENCES`, anonymous
+The least-privilege hardening migration removes client `TRUNCATE`/`TRIGGER`/`REFERENCES`, anonymous
 table access, direct ledger writes, sequence rights and default `PUBLIC`
 execution on FinLedger functions, and narrows default privileges for future
 objects. Two platform details matter for operators:

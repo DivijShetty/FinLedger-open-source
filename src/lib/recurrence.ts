@@ -67,7 +67,7 @@ export function nextDateByRule(rows: RecurringUpcoming[]): Map<string, string> {
 }
 
 /**
- * True only when the database predates the F04 recurrence migration. That is a
+ * True only when the database predates the recurrence migration. That is a
  * supported compatibility fallback; any other sync failure must stay visible.
  */
 export function isMissingRecurrenceBackend(error: unknown): boolean {

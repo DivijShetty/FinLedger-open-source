@@ -9,23 +9,21 @@ Replay every migration verbatim into a disposable database (PostgreSQL 17.12,
 user `lovable`, trust auth) and assert ledger, authorization and privilege
 behaviour. Each script creates and drops its own database.
 
-- `f02_local.py` — ledger invariants, idempotency, concurrency, refund caps
-  (67 checks).
-- `f02m_owner_migration.py` — pre-F02-M owner data survives the membership
-  migration unchanged (23 checks).
-- `f02m_multiuser.py` — admission modes, invites, suspension, isolation
-  (74 checks).
+- `f02_local.py` — ledger invariants, idempotency, concurrency, refund caps.
+- `f02m_owner_migration.py` — existing owner data survives the membership
+  migration unchanged.
+- `f02m_multiuser.py` — admission modes, invites, suspension, isolation.
 - `f02m_rollback.py` + `f02m_rollback.sql` — dependency-safe rollback and
-  forward recovery including F02-S (28 checks).
+  forward recovery.
 - `f02s_privileges.py` — effective privilege matrix for PUBLIC/anon/
   authenticated/service_role, role-simulated denials and legitimate owner
-  operations (51 checks).
+  operations.
 - `f04_local.py` — recurring engine, timezone boundaries, authorization and
-  ledger checks, including concurrent catch-up (135 checks).
+  ledger checks, including concurrent catch-up.
 - `f05_local.py` — budgets, loans, repayment allocation and authorization
-  checks (118 checks).
+  checks.
 - `f06_local.py` — investments, valuations, goals, earmarks and authorization
-  checks (101 checks).
+  checks.
 - `f08b_adversarial.py` — cross-user, disabled-member, unconfirmed-account and
   concurrent earmark/confirmation attacks as real database roles.
 - `f08b_privileges.py` — catalog audit replaying every migration as a
@@ -42,11 +40,11 @@ Supabase CLI 3.5.0 (`supabase start`). Supply `SUPABASE_ANON_KEY`,
 (none are printed by the scripts).
 
 - `f02m_api.py` — HTTP-level tokens, provisioning, cross-user REST/RPC
-  isolation, registration modes, privilege denials (71 checks). Restart from a
-  clean stack if state-sensitive.
+  isolation, registration modes and privilege denials. Restart from a clean
+  stack if state-sensitive.
 - `f02s_fresh_install.py` — the documented self-hosting sequence: fail-closed
-  first run, owner admission, onboarding, ledger operations, invites,
-  isolation (47 checks). Run immediately after `supabase db reset`.
+  first run, owner admission, onboarding, ledger operations, invites and
+  isolation. Run immediately after `supabase db reset`.
 
 ## Rollback-only SQL (`*.sql`)
 

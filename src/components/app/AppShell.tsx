@@ -78,7 +78,7 @@ function useRecurrenceCatchUp() {
           invalidateLedger(qc);
           return;
         }
-        // A database without the F04 migration simply has no recurring data yet.
+        // A database without the recurrence migration simply has no recurring data yet.
         if (isMissingRecurrenceBackend(error)) return;
         toast.error("Couldn't update recurring transactions", {
           description: errorMessage(error),
