@@ -213,7 +213,7 @@ function TransactionForm({
     edit ? zonedParts(edit.occurred_at, tz).date : todayISO(new Date(), tz),
   );
   const [time, setTime] = useState(() =>
-    edit ? zonedParts(edit.occurred_at, tz).time : nowTime(new Date(), tz),
+    edit && edit.time_precision === "exact" ? zonedParts(edit.occurred_at, tz).time : "",
   );
   const [merchant, setMerchant] = useState(edit?.merchant ?? "");
   const [description, setDescription] = useState(edit?.description ?? "");
@@ -221,8 +221,7 @@ function TransactionForm({
   const [showMore, setShowMore] = useState(
     Boolean(edit?.merchant || edit?.description || edit?.payment_method),
   );
-  // New manual entries record the current exact time by default; date-only remains available.
-  const [exactTime, setExactTime] = useState(edit ? edit.time_precision !== "date" : true);
+  const [exactTime, setExactTime] = useState(edit ? edit.time_precision === "exact" : false);
   const [repeat, setRepeat] = useState(Boolean(preset?.repeatMonthly));
   const [frequency, setFrequency] = useState<Frequency>("monthly");
   const [intervalCount, setIntervalCount] = useState(1);
@@ -275,8 +274,8 @@ function TransactionForm({
     setAmount(paiseToInput(sourceRemaining));
   }, [refundSource, sourceRemaining, amount]);
 
-  // The preference row loads after first render; re-derive the entry date and
-  // time once in the user's own timezone instead of assuming Asia/Kolkata.
+  // The preference row loads after first render; re-derive the entry date
+  // once in the user's own timezone instead of assuming Asia/Kolkata.
   const zonedInit = useRef(false);
   useEffect(() => {
     if (!prefs || zonedInit.current) return;
@@ -284,12 +283,26 @@ function TransactionForm({
     if (edit) {
       const p = zonedParts(edit.occurred_at, prefs.timezone);
       setDate(p.date);
-      setTime(p.time);
+      if (edit.time_precision === "exact") setTime(p.time);
     } else {
       setDate(todayISO(new Date(), prefs.timezone));
-      setTime(nowTime(new Date(), prefs.timezone));
     }
   }, [prefs, edit]);
+
+  const changeDate = (value: string) => {
+    if (value !== date) {
+      setExactTime(false);
+      setTime("");
+    }
+    setDate(value);
+  };
+
+  const setNow = () => {
+    const now = new Date();
+    setDate(todayISO(now, tz));
+    setTime(nowTime(now, tz));
+    setExactTime(true);
+  };
 
   const attemptRuleLink = async (p: RuleLink): Promise<string | null> => {
     const message = await linkRuleCall(p);
@@ -337,10 +350,11 @@ function TransactionForm({
           `Only ${formatPaise(sourceRemaining)} of that expense can still be refunded`,
         );
       const entries = buildEntries(type, paise, accountId, toAccountId);
-      // Editing a date-only entry keeps its stored instant unless the date itself changed.
+      // Keep an untouched date-only entry's stored instant; clearing a time
+      // records the canonical noon fallback for that date.
       const occurredAt = exactTime
         ? zonedToISO(date, time, tz)
-        : edit && zonedParts(edit.occurred_at, tz).date === date
+        : edit && edit.time_precision === "date" && zonedParts(edit.occurred_at, tz).date === date
           ? edit.occurred_at
           : zonedToISO(date, "12:00", tz);
       const common = {
@@ -430,8 +444,15 @@ function TransactionForm({
 
   const occurredPreview =
     date && (exactTime ? time : true) ? zonedToISO(date, exactTime ? time : "12:00", tz) : "";
-  const futureEntry =
-    !edit && Boolean(occurredPreview) && new Date(occurredPreview).getTime() > Date.now();
+  // Date-only entries are future only when their calendar date is ahead of today;
+  // the noon fallback instant is not a real time of day.
+  const futureEntry = edit
+    ? false
+    : !date
+      ? false
+      : exactTime
+        ? Boolean(time) && new Date(zonedToISO(date, time, tz)).getTime() > Date.now()
+        : date > todayISO(new Date(), tz);
 
   if (accounts.length === 0)
     return <p className="p-4 text-sm text-muted-foreground">Add an account first.</p>;
@@ -479,7 +500,7 @@ function TransactionForm({
         )}
 
         <div className="space-y-3 px-4 pb-4 pt-1">
-          <div className="grid grid-cols-[minmax(0,1fr)_8.5rem] items-end gap-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_9.5rem] items-start gap-3">
             <div>
               <Label htmlFor="txn-amount">Amount ({activeCurrency()})</Label>
               <Input
@@ -495,14 +516,59 @@ function TransactionForm({
               />
             </div>
             <div>
-              <Label htmlFor="txn-date">Date</Label>
+              <div className="flex items-baseline justify-between gap-2">
+                <Label htmlFor="txn-date">Date &amp; time</Label>
+                {exactTime && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExactTime(false);
+                      setTime("");
+                    }}
+                    className="text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    Clear time
+                  </button>
+                )}
+              </div>
               <Input
                 id="txn-date"
                 type="date"
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={(e) => changeDate(e.target.value)}
                 className="mt-1"
               />
+              <div className="mt-1.5 flex items-center gap-1.5">
+                {exactTime ? (
+                  <Input
+                    id="txn-time"
+                    type="time"
+                    aria-label="Time"
+                    value={time}
+                    onChange={(e) => setTime(e.target.value)}
+                    className="h-8 min-w-0 flex-1 px-2 text-sm"
+                  />
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-w-0 flex-1 px-2"
+                    onClick={() => setExactTime(true)}
+                  >
+                    Add time
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="shrink-0 px-2"
+                  onClick={setNow}
+                >
+                  Now
+                </Button>
+              </div>
             </div>
           </div>
 
@@ -679,38 +745,6 @@ function TransactionForm({
           </button>
           {showMore && (
             <div className="space-y-3">
-              <div>
-                <Label htmlFor="txn-time">Time</Label>
-                {exactTime ? (
-                  <div className="mt-1 flex gap-2">
-                    <Input
-                      id="txn-time"
-                      type="time"
-                      value={time}
-                      onChange={(e) => setTime(e.target.value)}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setExactTime(false)}
-                    >
-                      Use date only
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="mt-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setExactTime(true)}
-                    >
-                      Add exact time
-                    </Button>
-                  </div>
-                )}
-              </div>
               <div>
                 <Label htmlFor="txn-merchant">Merchant / payee</Label>
                 <Input
