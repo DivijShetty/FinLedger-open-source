@@ -100,7 +100,7 @@ The app starts OAuth with `redirectTo = window.location.origin`, so Supabase
 must allow the origins you serve from:
 
 - Authentication → URL Configuration → **Site URL**: your deployment origin
-  (for example `https://YOUR-PROJECT-DOMAIN`).
+  (for example `https://app.example.com`).
 - **Additional Redirect URLs**: every other origin you use, for example
   `http://localhost:8080` or `http://127.0.0.1:5173`.
 

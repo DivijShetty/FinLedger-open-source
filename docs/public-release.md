@@ -66,7 +66,7 @@ Run from the snapshot directory before publishing:
 
    ```bash
    grep -rniE "@(gmail|googlemail|yahoo|outlook|hotmail)\." . --exclude-dir=node_modules --exclude-dir=.git
-   grep -rniE "finledgers\.tech" . --exclude-dir=node_modules --exclude-dir=.git
+   grep -rniE "YOUR-PROJECT-DOMAIN" . --exclude-dir=node_modules --exclude-dir=.git
    ```
 
    Expected: only intentional public references (for example the hosted
