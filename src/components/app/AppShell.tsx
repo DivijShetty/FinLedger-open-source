@@ -1,9 +1,10 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Landmark, MoreHorizontal, Plus } from "lucide-react";
+import { ChevronRight, Landmark, LogOut, MoreHorizontal, Plus, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useSignOut } from "@/hooks/use-sign-out";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { TransactionSheet } from "@/components/ledger/TransactionSheet";
 import { LedgerSheetContext, type QuickAddPreset } from "@/components/ledger/LedgerSheetContext";
@@ -11,7 +12,7 @@ import { supabase } from "@/lib/supabase";
 import { errorMessage } from "@/lib/ledger";
 import { isMissingRecurrenceBackend } from "@/lib/recurrence";
 import { LEDGER_KEYS, type TxnRow } from "@/lib/queries";
-import { preferencesQuery } from "@/lib/queries";
+import { preferencesQuery, profileQuery } from "@/lib/queries";
 import {
   DEFAULT_DATE_FORMAT,
   DEFAULT_TIME_FORMAT,
@@ -56,7 +57,7 @@ function QuickAdd({ className, onClick }: { className?: string; onClick: () => v
   return (
     <Button
       size="icon"
-      className={cn("size-14 rounded-full shadow-lg", className)}
+      className={cn("size-12 rounded-full shadow-sm", className)}
       onClick={onClick}
       aria-label="Add transaction"
     >
@@ -89,6 +90,9 @@ function useRecurrenceCatchUp() {
 }
 
 export function AppShell({ userId }: { userId: string }) {
+  const { data: profile } = useQuery(profileQuery(userId));
+  const { signOut, signingOut } = useSignOut();
+  const profileName = profile?.display_name || "Your profile";
   useThemeSync(userId);
   useDisplayFormatSync(userId);
   useRecurrenceCatchUp();
@@ -129,16 +133,16 @@ export function AppShell({ userId }: { userId: string }) {
     <LedgerSheetContext.Provider value={api}>
       <div className="min-h-screen bg-background">
         <aside
-          className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r bg-sidebar md:flex"
+          className="fixed inset-y-0 left-0 hidden w-56 flex-col border-r border-sidebar-border bg-sidebar md:flex"
           aria-label="Main navigation"
         >
-          <div className="flex h-14 items-center gap-2 px-5">
+          <div className="flex h-14 items-center gap-2 border-b border-sidebar-border px-4">
             <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
               <Landmark className="size-4" />
             </div>
             <span className="font-semibold">FinLedger</span>
           </div>
-          <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
+          <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
             {NAV_ITEMS.map((item) => (
               <Link
                 key={item.to}
@@ -153,16 +157,43 @@ export function AppShell({ userId }: { userId: string }) {
               </Link>
             ))}
           </nav>
+          <div className="space-y-1 border-t border-sidebar-border p-3">
+            <Link
+              to="/settings"
+              className="flex min-h-11 items-center gap-2.5 rounded-md px-2 hover:bg-sidebar-accent"
+            >
+              <UserRound className="size-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 truncate text-sm font-medium">{profileName}</span>
+            </Link>
+            <Button
+              variant="ghost"
+              className="w-full justify-start px-2 text-muted-foreground"
+              onClick={signOut}
+              disabled={signingOut}
+            >
+              <LogOut /> {signingOut ? "Signing out…" : "Sign out"}
+            </Button>
+          </div>
         </aside>
 
-        <div className="md:pl-60">
+        <div className="md:pl-56">
           <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur md:hidden">
             <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
               <Landmark className="size-4" />
             </div>
             <span className="font-semibold">FinLedger</span>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="ml-auto"
+              onClick={() => setMoreOpen(true)}
+              aria-label="Open profile and More menu"
+              title="Profile and More"
+            >
+              <UserRound />
+            </Button>
           </header>
-          <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 md:pb-24 md:pl-8 md:pr-24">
+          <main className="finledger-content mx-auto w-full max-w-6xl px-4 pb-24 pt-5 md:px-8 md:pb-20 md:pt-6">
             <Outlet />
           </main>
         </div>
@@ -204,15 +235,16 @@ export function AppShell({ userId }: { userId: string }) {
               {item.label}
             </Link>
           ))}
-          <button
+          <Button
             type="button"
+            variant="ghost"
             onClick={() => api.openQuickAdd()}
-            className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs text-muted-foreground"
+            className="h-auto min-h-14 flex-col gap-0.5 rounded-none px-1 text-xs text-muted-foreground"
             aria-label="Add transaction"
           >
             <Plus className="size-5" />
             Add
-          </button>
+          </Button>
           {primary.slice(2).map((item) => (
             <Link
               key={item.to}
@@ -224,22 +256,35 @@ export function AppShell({ userId }: { userId: string }) {
               {item.label}
             </Link>
           ))}
-          <button
+          <Button
             type="button"
+            variant="ghost"
             onClick={() => setMoreOpen(true)}
-            className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs text-muted-foreground"
+            className="h-auto min-h-14 flex-col gap-0.5 rounded-none px-1 text-xs text-muted-foreground"
+            aria-expanded={moreOpen}
           >
             <MoreHorizontal className="size-5" />
             More
-          </button>
+          </Button>
         </nav>
 
         <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
-          <SheetContent side="bottom" className="rounded-t-xl">
+          <SheetContent
+            side="bottom"
+            className="max-h-[85dvh] overflow-y-auto rounded-t-lg pb-[max(1rem,env(safe-area-inset-bottom))]"
+          >
             <SheetHeader>
-              <SheetTitle>More</SheetTitle>
+              <SheetTitle>Profile &amp; More</SheetTitle>
             </SheetHeader>
             <div className="space-y-1 p-2">
+              <Link
+                to="/settings"
+                onClick={() => setMoreOpen(false)}
+                className="mb-2 flex min-h-12 items-center gap-3 border-b px-3 pb-3 text-sm"
+              >
+                <UserRound className="size-5 text-muted-foreground" />
+                <span className="min-w-0 truncate font-medium">{profileName}</span>
+              </Link>
               {rest.map((item) => (
                 <Link
                   key={item.to}
@@ -253,6 +298,16 @@ export function AppShell({ userId }: { userId: string }) {
                   <ChevronRight className="ml-auto size-4 text-muted-foreground" />
                 </Link>
               ))}
+              <div className="mt-2 border-t pt-2">
+                <Button
+                  variant="ghost"
+                  className="min-h-12 w-full justify-start px-3"
+                  onClick={signOut}
+                  disabled={signingOut}
+                >
+                  <LogOut /> {signingOut ? "Signing out…" : "Sign out"}
+                </Button>
+              </div>
             </div>
           </SheetContent>
         </Sheet>

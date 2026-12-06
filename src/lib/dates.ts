@@ -202,10 +202,6 @@ export function formatTime(
     .replace(/\s+/g, " ");
 }
 
-export function formatDateTime(value: string, timeZone = APP_TIMEZONE): string {
-  return `${formatDate(value, timeZone)}, ${formatTime(value, timeZone)}`;
-}
-
 /** Start (inclusive), end (exclusive) and label of the calendar month containing `now`. */
 export function monthRange(
   now: Date = new Date(),
@@ -232,13 +228,6 @@ export function monthRange(
 }
 
 export type ActivityPeriod = "this-month" | "last-month" | "last-3-months" | "this-year";
-
-export const ACTIVITY_PERIODS: { value: ActivityPeriod; label: string }[] = [
-  { value: "this-month", label: "This month" },
-  { value: "last-month", label: "Last month" },
-  { value: "last-3-months", label: "Last 3 months" },
-  { value: "this-year", label: "This year" },
-];
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 

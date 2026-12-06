@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { PwaManager } from "@/components/app/PwaManager";
 import { supabase } from "@/lib/supabase";
+import { OG_IMAGE } from "@/lib/seo";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -83,20 +84,6 @@ const ICON_VERSION = "2";
 const icon = (path: string) => `${path}?v=${ICON_VERSION}`;
 const DEFAULT_DESCRIPTION =
   "Open-source personal finance management application. Track accounts, transactions and balances privately.";
-// Optional, environment-independent absolute origin for social cards. Unset
-// keeps asset URLs relative so self-hosted installations stay portable.
-const SITE_URL = (() => {
-  const raw = import.meta.env["VITE_SITE_URL"];
-  if (typeof raw !== "string" || raw.trim() === "") return null;
-  try {
-    const url = new URL(raw.trim());
-    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    return url.origin + url.pathname.replace(/\/+$/, "");
-  } catch {
-    return null;
-  }
-})();
-const OG_IMAGE = SITE_URL ? `${SITE_URL}/og-image.png` : "/og-image.png";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
@@ -107,6 +94,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: DEFAULT_TITLE },
       { name: "description", content: DEFAULT_DESCRIPTION },
+      { name: "google-site-verification", content: "OCzF3-7k4ZyROSgqaLI0EX2qHXbCdTHVS5eaaZF78Bw" },
       { name: "application-name", content: "FinLedger" },
       { name: "author", content: "FinLedger" },
       { name: "theme-color", content: "#127a6b" },

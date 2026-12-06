@@ -296,6 +296,7 @@ export function InvestmentSheet({
                     to="/transactions"
                     search={{
                       page: 1,
+                      sort: "recent",
                       tab: "upcoming",
                       q: "",
                       from: "",

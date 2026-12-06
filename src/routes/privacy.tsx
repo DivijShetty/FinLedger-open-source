@@ -1,19 +1,29 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { canonicalHref, socialUrl } from "@/lib/seo";
+
+const TITLE = "Privacy policy · FinLedger";
+const DESCRIPTION =
+  "What FinLedger stores, who can access it, how long it is kept and how to export or delete your account.";
 
 export const Route = createFileRoute("/privacy")({
-  head: () => ({
-    meta: [
-      { title: "Privacy policy · FinLedger" },
-      {
-        name: "description",
-        content:
-          "What FinLedger stores, who can access it, how long it is kept and how to export or delete your account.",
-      },
-      { property: "og:title", content: "Privacy policy · FinLedger" },
-      { property: "og:type", content: "website" },
-    ],
-  }),
+  head: () => {
+    const ogUrl = socialUrl("/privacy");
+    return {
+      meta: [
+        { title: TITLE },
+        { name: "description", content: DESCRIPTION },
+        { property: "og:title", content: TITLE },
+        { property: "og:description", content: DESCRIPTION },
+        { property: "og:type", content: "website" },
+        ...(ogUrl ? [{ property: "og:url", content: ogUrl }] : []),
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: TITLE },
+        { name: "twitter:description", content: DESCRIPTION },
+      ],
+      links: [{ rel: "canonical", href: canonicalHref("/privacy") }],
+    };
+  },
   component: PrivacyPage,
 });
 

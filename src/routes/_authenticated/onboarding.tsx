@@ -1,7 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Lock, Plus, Trash2 } from "lucide-react";
+import { Lock, LogOut, Plus, Trash2 } from "lucide-react";
+import { useSignOut } from "@/hooks/use-sign-out";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -69,6 +70,7 @@ function validate(d: Draft): string | null {
 }
 
 function Onboarding() {
+  const { signOut, signingOut } = useSignOut();
   const { user } = Route.useRouteContext();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -109,7 +111,12 @@ function Onboarding() {
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-2xl px-4 py-10">
-      <p className="text-sm text-muted-foreground">Step {step} of 3</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">Step {step} of 3</p>
+        <Button variant="ghost" size="sm" onClick={signOut} disabled={signingOut}>
+          <LogOut /> {signingOut ? "Signing out…" : "Sign out"}
+        </Button>
+      </div>
       <h1 className="mt-1 text-2xl font-semibold tracking-tight">Set up FinLedger</h1>
       <p className="mt-2 flex items-start gap-2 text-sm text-muted-foreground">
         <Lock className="mt-0.5 size-4 shrink-0" />

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/app/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useSignOut } from "@/hooks/use-sign-out";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -234,7 +235,7 @@ function SettingsPage() {
   const [currency, setCurrency] = useState(savedCurrency);
   const [dateFormat, setDateFormat] = useState<DateFormat>(savedDateFormat);
   const [timeFormat, setTimeFormat] = useState<TimeFormat>(savedTimeFormat);
-  const [signingOut, setSigningOut] = useState(false);
+  const { signOut, signingOut } = useSignOut();
 
   useEffect(() => {
     initInstallPrompt();
@@ -319,20 +320,6 @@ function SettingsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["preferences", user.id] }),
     onError: () => toast.error("Couldn't save the preference"),
   });
-
-  async function signOut() {
-    if (signingOut) return;
-    setSigningOut(true);
-    await qc.cancelQueries();
-    qc.clear();
-    const { error } = await supabase.auth.signOut({ scope: "global" });
-    if (error) {
-      toast.error(error.message || "Couldn't sign out. Try again.");
-      setSigningOut(false);
-      return;
-    }
-    navigate({ to: "/login", replace: true });
-  }
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [confirmEmail, setConfirmEmail] = useState("");

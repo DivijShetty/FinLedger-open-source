@@ -3,20 +3,41 @@ import { supabase } from "@/lib/supabase";
 import {
   APP_TIMEZONE,
   formatMonth,
-  monthRange,
   periodRange,
-  shiftMonth,
   shiftMonthISO,
-  zonedParts,
   zonedToISO,
   type ActivityPeriod,
 } from "@/lib/dates";
-import { monthlySummary, spendingByCategory } from "@/lib/ledger";
+import { displayAmount, monthlySummary, spendingByCategory } from "@/lib/ledger";
 import type { ReportTxn } from "@/lib/reports";
 import type { Database } from "@/integrations/supabase/types";
 
 export type RecurrenceRule = Database["public"]["Tables"]["recurrence_rules"]["Row"];
-export type RecurringUpcoming = Database["public"]["Views"]["recurring_upcoming"]["Row"];
+type UpcomingViewRow = Database["public"]["Views"]["recurring_upcoming"]["Row"];
+// Generated view types mark every column nullable. These columns come directly
+// from NOT NULL columns in the view's inner-joined rule, occurrence and account.
+type RequiredUpcomingKey =
+  | "occurrence_id"
+  | "rule_id"
+  | "user_id"
+  | "local_date"
+  | "scheduled_date"
+  | "due_at"
+  | "status"
+  | "type"
+  | "rule_status"
+  | "auto_post"
+  | "frequency"
+  | "interval_count"
+  | "start_date"
+  | "local_time"
+  | "timezone"
+  | "account_id"
+  | "account_name"
+  | "is_variable";
+export type RecurringUpcoming = Omit<UpcomingViewRow, RequiredUpcomingKey> & {
+  [K in RequiredUpcomingKey]: NonNullable<UpcomingViewRow[K]>;
+};
 
 export type BudgetRow = {
   id: string;
@@ -303,8 +324,11 @@ export const recentCategoriesQuery = (userId: string) =>
 export const TXN_SELECT =
   "id, type, status, occurred_at, time_precision, merchant, description, payment_method, tags, refund_of_id, source, created_at, category_id, categories!transactions_category_id_user_id_fkey(name), transaction_entries!transaction_entries_transaction_id_user_id_fkey(id, account_id, amount_paise)";
 
+export type TxnSort = "recent" | "oldest" | "date_desc" | "date_asc" | "amount_desc" | "amount_asc";
+
 export type TxnFilters = {
   page: number;
+  sort?: TxnSort | undefined;
   q?: string | undefined;
   from?: string | undefined;
   to?: string | undefined;
@@ -314,6 +338,42 @@ export type TxnFilters = {
 };
 
 export const PAGE_SIZE = 25;
+
+/**
+ * Amount ordering cannot be expressed on the parent row because the amount
+ * lives on the child entries, so the filtered set is sorted and sliced here.
+ * Ties fall back to newest-added then id so paging is deterministic.
+ */
+function compareByAmount(sort: TxnSort) {
+  return (a: TxnRow, b: TxnRow) => {
+    const diff =
+      displayAmount(a.type, a.transaction_entries) - displayAmount(b.type, b.transaction_entries);
+    if (diff !== 0) return sort === "amount_asc" ? diff : -diff;
+    if (a.created_at !== b.created_at) return a.created_at < b.created_at ? 1 : -1;
+    return a.id === b.id ? 0 : a.id < b.id ? 1 : -1;
+  };
+}
+
+const ORDER_BY_SORT: Record<Exclude<TxnSort, "amount_desc" | "amount_asc">, [string, boolean][]> = {
+  recent: [
+    ["created_at", false],
+    ["id", false],
+  ],
+  oldest: [
+    ["created_at", true],
+    ["id", true],
+  ],
+  date_desc: [
+    ["occurred_at", false],
+    ["created_at", false],
+    ["id", false],
+  ],
+  date_asc: [
+    ["occurred_at", true],
+    ["created_at", true],
+    ["id", true],
+  ],
+};
 
 export const transactionsQuery = (userId: string, f: TxnFilters, timeZone = APP_TIMEZONE) =>
   queryOptions({
@@ -331,10 +391,28 @@ export const transactionsQuery = (userId: string, f: TxnFilters, timeZone = APP_
       const term = f.q?.replace(/[,()*%\\]/g, " ").trim();
       if (term) q = q.or(`merchant.ilike.*${term}*,description.ilike.*${term}*`);
       const page = Math.max(1, f.page);
-      const { data, error, count } = await q
-        .order("occurred_at", { ascending: false })
-        .order("id", { ascending: false })
-        .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+      const sort = f.sort ?? "recent";
+      if (sort === "amount_desc" || sort === "amount_asc") {
+        // Page through the filtered set because PostgREST caps a single response.
+        q = q.order("created_at", { ascending: false }).order("id", { ascending: false });
+        const all: TxnRow[] = [];
+        let total = 0;
+        for (let offset = 0; ; offset += 1000) {
+          const { data, error, count } = await q.range(offset, offset + 999);
+          if (error) throw error;
+          const rows = (data ?? []) as unknown as TxnRow[];
+          all.push(...rows);
+          total = count ?? all.length;
+          if (rows.length < 1000 || all.length >= total) break;
+        }
+        all.sort(compareByAmount(sort));
+        return {
+          rows: all.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+          total,
+        };
+      }
+      for (const [column, ascending] of ORDER_BY_SORT[sort]) q = q.order(column, { ascending });
+      const { data, error, count } = await q.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
       if (error) throw error;
       return { rows: (data ?? []) as unknown as TxnRow[], total: count ?? 0 };
     },
@@ -390,37 +468,6 @@ export const refundsOfQuery = (userId: string, expenseId: string) =>
         .order("occurred_at");
       if (error) throw error;
       return (data ?? []) as unknown as TxnRow[];
-    },
-  });
-
-/** Recent posted expenses with how much is still refundable. */
-export const refundableExpensesQuery = (userId: string) =>
-  queryOptions({
-    queryKey: ["refundable", userId],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("transactions")
-        .select(
-          `${TXN_SELECT}, refunds:transactions!transactions_refund_of_id_user_id_fkey(status, transaction_entries!transaction_entries_transaction_id_user_id_fkey(amount_paise))`,
-        )
-        .eq("type", "expense")
-        .eq("status", "posted")
-        .order("occurred_at", { ascending: false })
-        .limit(100);
-      if (error) throw error;
-      type R = TxnRow & {
-        refunds: { status: string; transaction_entries: { amount_paise: number }[] }[];
-      };
-      return ((data ?? []) as unknown as R[]).map((r) => {
-        const amount = -r.transaction_entries.reduce((s, e) => s + Number(e.amount_paise), 0);
-        const refunded = r.refunds
-          .filter((x) => x.status === "posted")
-          .reduce(
-            (s, x) => s + x.transaction_entries.reduce((a, e) => a + Number(e.amount_paise), 0),
-            0,
-          );
-        return { ...r, amount, refunded, remaining: Math.max(amount - refunded, 0) };
-      });
     },
   });
 
@@ -556,49 +603,6 @@ export const reportTransactionsQuery = (
     },
   });
 
-export type TrendPoint = { key: string; label: string; income: number; spending: number };
-
-/** Income versus spending for the trailing calendar months, in the user's timezone. */
-export const trendQuery = (userId: string, timeZone = APP_TIMEZONE, months = 6) =>
-  queryOptions({
-    queryKey: ["trend", userId, timeZone, months],
-    queryFn: async () => {
-      const now = new Date();
-      const today = zonedParts(now, timeZone).date;
-      const [ys, ms] = today.split("-");
-      const first = shiftMonth(Number(ys ?? 0), Number(ms ?? 1), -(months - 1));
-      const start = zonedToISO(
-        `${first.y}-${String(first.m).padStart(2, "0")}-01`,
-        "00:00",
-        timeZone,
-      );
-      const end = monthRange(now, timeZone).end;
-      const rows = await fetchPostedActivity(start, end);
-      const buckets = new Map<string, ActivityRow[]>();
-      for (let i = 0; i < months; i++) {
-        const { y, m } = shiftMonth(first.y, first.m, i);
-        buckets.set(`${y}-${String(m).padStart(2, "0")}`, []);
-      }
-      for (const row of rows) {
-        const key = zonedParts(row.occurred_at, timeZone).date.slice(0, 7);
-        buckets.get(key)?.push(row);
-      }
-      const points: TrendPoint[] = [...buckets.entries()].map(([key, list]) => {
-        const s = monthlySummary(toSummaryRows(list));
-        const [y, m] = key.split("-").map(Number);
-        return {
-          key,
-          label: new Intl.DateTimeFormat("en-IN", { timeZone, month: "short" }).format(
-            new Date(Date.UTC(y ?? 0, (m ?? 1) - 1, 15, 12)),
-          ),
-          income: s.income,
-          spending: s.spending,
-        };
-      });
-      return points;
-    },
-  });
-
 /** The latest ledger entries, any status, newest first. */
 export const recentTransactionsQuery = (userId: string) =>
   queryOptions({
@@ -628,7 +632,7 @@ export const upcomingQuery = (userId: string) =>
         .order("due_at")
         .limit(200);
       if (error) throw error;
-      return data ?? [];
+      return (data ?? []) as RecurringUpcoming[];
     },
   });
 

@@ -144,6 +144,6 @@ lives in `AGENTS.md`; in short:
 ## Status
 
 Feature-complete for the current scope. Verification: TypeScript 0 errors,
-ESLint 0 errors and 0 warnings, Vitest 128/128, production build passes. The
+ESLint 0 errors and 0 warnings, Vitest 145/145, production build passes. The
 isolated database suites are listed in
 [Architecture §8](docs/architecture.md#8-verification-surfaces).

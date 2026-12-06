@@ -80,19 +80,18 @@ function LoginPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="w-full max-w-sm rounded-xl border bg-card p-8 shadow-xs">
-        <div className="mb-6 flex items-center gap-2">
+      <div className="w-full max-w-sm rounded-lg border bg-card p-6">
+        <Link to="/" className="mb-5 flex items-center gap-2">
           <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Landmark className="size-5" />
           </div>
           <span className="text-lg font-semibold">FinLedger</span>
-        </div>
+        </Link>
         <h1 className="text-xl font-semibold">Sign in</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          FinLedger tracks accounts, spending, budgets, loans and investments in one private ledger.
-          Google is used only to confirm who you are.
+          Welcome to your private financial ledger.
         </p>
-        <Button className="mt-6 h-11 w-full" onClick={signIn} disabled={busy}>
+        <Button className="mt-5 h-11 w-full" onClick={signIn} disabled={busy}>
           {busy ? "Opening Google…" : "Continue with Google"}
         </Button>
         {error && (

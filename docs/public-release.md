@@ -1,8 +1,8 @@
 # Public release policy
 
-Status: **not published.** This document defines what may be included when the
-repository is made public, what must be excluded or replaced first, and how to
-verify the result. It does not authorise creating or publishing a repository.
+Status: **applied.** The sanitized snapshot is published. This document defines
+what belongs in the public repository, what must be excluded or replaced, and
+how to verify each refresh. It does not authorise changes beyond that scope.
 
 The private repository keeps its full history. A public release is produced
 from a **fresh snapshot** (new repository or orphan commit), never by

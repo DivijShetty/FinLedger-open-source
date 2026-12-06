@@ -6,6 +6,7 @@ export const Route = createFileRoute("/_authenticated/_shell/recurring")({
       to: "/transactions",
       search: {
         page: 1,
+        sort: "recent",
         tab: "rules",
         q: "",
         from: "",

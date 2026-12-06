@@ -66,7 +66,6 @@ describe("branding and metadata guardrails", () => {
     "icon-512.png",
     "og-image.png",
     "site.webmanifest",
-    "robots.txt",
   ];
 
   it.each(assets)("ships public/%s", (file) => {
@@ -90,10 +89,11 @@ describe("branding and metadata guardrails", () => {
     expect(root).toContain("FinLedger — Personal Finance Manager");
   });
 
-  it("robots.txt disallows private application routes", () => {
-    const robots = readFileSync(path.join(PUBLIC, "robots.txt"), "utf8");
+  it("robots route disallows private application routes and lists the sitemap", () => {
+    const robots = readFileSync(path.join(SRC, "routes", "robots[.]txt.ts"), "utf8");
     for (const route of ["/dashboard", "/transactions", "/settings", "/onboarding"]) {
-      expect(robots).toContain(`Disallow: ${route}`);
+      expect(robots).toContain(`"${route}"`);
     }
+    expect(robots).toContain("/sitemap.xml");
   });
 });

@@ -68,11 +68,26 @@ import {
   transactionsQuery,
   upcomingQuery,
   type TxnRow,
+  type TxnSort,
 } from "@/lib/queries";
 import { cn, sortAccountsWithDefault, sortWithOtherLast } from "@/lib/utils";
 
+const SORT_OPTIONS: { value: TxnSort; label: string }[] = [
+  { value: "recent", label: "Recently added" },
+  { value: "oldest", label: "Oldest added" },
+  { value: "date_desc", label: "Date: newest" },
+  { value: "date_asc", label: "Date: oldest" },
+  { value: "amount_desc", label: "Amount: highest" },
+  { value: "amount_asc", label: "Amount: lowest" },
+];
+
+const isTxnSort = (value: unknown): value is TxnSort => SORT_OPTIONS.some((o) => o.value === value);
+
 const searchSchema = z.object({
   page: z.number().default(1),
+  sort: z
+    .enum(["recent", "oldest", "date_desc", "date_asc", "amount_desc", "amount_asc"])
+    .default("recent"),
   tab: z.enum(["all", "upcoming", "rules"]).default("all"),
   q: z.string().default(""),
   from: z.string().default(""),
@@ -90,6 +105,7 @@ export const Route = createFileRoute("/_authenticated/_shell/transactions")({
     searchSchema.parse({
       page:
         typeof search["page"] === "number" && Number.isFinite(search["page"]) ? search["page"] : 1,
+      sort: isTxnSort(search["sort"]) ? search["sort"] : "recent",
       tab: search["tab"] === "upcoming" || search["tab"] === "rules" ? search["tab"] : "all",
       ...Object.fromEntries(
         ["q", "from", "to", "account", "category", "type", "txn"].map((k) => [
@@ -102,6 +118,7 @@ export const Route = createFileRoute("/_authenticated/_shell/transactions")({
     middlewares: [
       stripSearchParams<TransactionSearch>({
         page: 1,
+        sort: "recent",
         tab: "all",
         q: "",
         from: "",
@@ -206,6 +223,7 @@ function TransactionsPage() {
   const tz = prefs?.timezone ?? APP_TIMEZONE;
   const filters = {
     page: Math.max(1, Math.floor(search.page)),
+    sort: search.sort,
     q: search.q || undefined,
     from: ISO.test(search.from) ? search.from : undefined,
     to: ISO.test(search.to) ? search.to : undefined,
@@ -322,6 +340,18 @@ function TransactionsPage() {
                   </Button>
                 ))}
               </div>
+              <Select value={search.sort} onValueChange={(v) => set({ sort: v as TxnSort })}>
+                <SelectTrigger aria-label="Sort transactions" className="h-9 w-[10.5rem]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SORT_OPTIONS.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <Button
                 type="button"
                 size="sm"
@@ -342,6 +372,7 @@ function TransactionsPage() {
                       to: ".",
                       search: {
                         page: 1,
+                        sort: "recent",
                         tab: search.tab,
                         q: "",
                         from: "",
@@ -555,7 +586,8 @@ function TxnListItem({
             {title}
           </p>
           <p className="truncate text-xs text-muted-foreground">
-            {formatDate(t.occurred_at, tz)} · {sub}
+            {formatDate(t.occurred_at, tz)}
+            {t.time_precision === "exact" ? `, ${formatTime(t.occurred_at, tz)}` : ""} · {sub}
           </p>
         </div>
         <div className="text-right">
@@ -726,6 +758,10 @@ function TxnDetailSheet({
                   </dd>
                 </>
               )}
+              <dt className="text-muted-foreground">Added</dt>
+              <dd className="tabular-nums text-muted-foreground">
+                {formatDate(t.created_at, tz)}, {formatTime(t.created_at, tz)}
+              </dd>
             </dl>
             {activeRefunds.length > 0 && (
               <div className="rounded-lg bg-muted p-3 text-sm">

@@ -86,13 +86,13 @@
 }
 
 :root {
-  --account-teal: oklch(0.50 0.10 180);
+  --account-teal: oklch(0.5 0.1 180);
   --account-blue: oklch(0.55 0.19 260);
   --account-violet: oklch(0.54 0.22 305);
-  --account-rose: oklch(0.55 0.20 355);
+  --account-rose: oklch(0.55 0.2 355);
   --account-orange: oklch(0.58 0.18 45);
   --account-gold: oklch(0.57 0.12 85);
-  --account-green: oklch(0.50 0.14 150);
+  --account-green: oklch(0.5 0.14 150);
   --account-slate: oklch(0.46 0.03 250);
   --account-icon: oklch(0.99 0 0);
 
@@ -182,10 +182,32 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-feature-settings: "tnum" 1;
+    letter-spacing: 0;
+  }
+  [class*="tracking-"] {
+    letter-spacing: 0;
   }
 }
 
+/* Shared page rhythm; dialogs, selectors and analytics retain their own layout. */
+.finledger-content section.rounded-xl,
+.finledger-content section .rounded-xl {
+  border-radius: var(--radius);
+}
+.finledger-content section.bg-card.p-5,
+.finledger-content section > .bg-card.p-5 {
+  padding: 1rem;
+}
+.finledger-content :is(dt, dd, h1, h2, h3) {
+  overflow-wrap: anywhere;
+}
+
 @layer base {
-  input[type="date"] { min-width: 0; max-width: 100%; }
-  fieldset { min-width: 0; }
+  input[type="date"] {
+    min-width: 0;
+    max-width: 100%;
+  }
+  fieldset {
+    min-width: 0;
+  }
 }

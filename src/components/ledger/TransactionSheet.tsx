@@ -227,8 +227,8 @@ function TransactionForm({
   const [showMore, setShowMore] = useState(
     Boolean(edit?.merchant || edit?.description || edit?.payment_method),
   );
-  // Most everyday entries only need a date. An exact time stays optional.
-  const [exactTime, setExactTime] = useState(edit ? edit.time_precision !== "date" : false);
+  // New manual entries record the current exact time by default; date-only remains available.
+  const [exactTime, setExactTime] = useState(edit ? edit.time_precision !== "date" : true);
   const [repeat, setRepeat] = useState(Boolean(preset?.repeatMonthly));
   const [frequency, setFrequency] = useState<Frequency>("monthly");
   const [intervalCount, setIntervalCount] = useState(1);

@@ -73,6 +73,7 @@ const TYPE_LABEL: Record<string, string> = {
 
 const txSearch = (txn = "") => ({
   page: 1,
+  sort: "recent" as const,
   tab: "all" as const,
   q: "",
   from: "",
@@ -120,7 +121,6 @@ function Dashboard() {
     <>
       <PageHeader
         title="Home"
-        description="Your money at a glance."
         actions={
           <Button onClick={() => openQuickAdd()}>
             <Plus className="size-4" /> Add transaction
@@ -128,13 +128,12 @@ function Dashboard() {
         }
       />
 
-      <section className="rounded-xl border bg-card p-5" aria-label="Balance">
+      <section className="border-b pb-5" aria-label="Balance">
         <p className="text-sm text-muted-foreground">Available balance</p>
         <p className="mt-1 text-3xl font-semibold tabular-nums">
           {formatPaise(availableBalance(rows))}
         </p>
-        <p className="mt-1 text-xs text-muted-foreground">Bank, cash and wallet accounts</p>
-        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
           <p>
             <span className="text-muted-foreground">Owed</span>{" "}
             <span className={cn("tabular-nums", totalLiabilities(rows) > 0 && "text-negative")}>
@@ -193,7 +192,7 @@ function Dashboard() {
                   plan.state === "over"
                     ? "bg-negative"
                     : plan.state === "near"
-                      ? "bg-amber-500"
+                      ? "bg-pending"
                       : "bg-primary",
                 )}
                 style={{ width: `${Math.min(Math.max(plan.pct ?? 0, 0), 100)}%` }}
@@ -261,7 +260,7 @@ function Dashboard() {
         </div>
       </section>
 
-      <section className="mt-8" aria-label="Upcoming payments">
+      <section className="mt-6" aria-label="Upcoming payments">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex items-center gap-2">
             <h2 className="text-sm font-medium text-muted-foreground">Upcoming payments</h2>
@@ -303,7 +302,7 @@ function Dashboard() {
         </p>
       </section>
 
-      <section className="mt-8" aria-label="Recent transactions">
+      <section className="mt-6" aria-label="Recent transactions">
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="text-sm font-medium text-muted-foreground">Recent transactions</h2>
           <Link

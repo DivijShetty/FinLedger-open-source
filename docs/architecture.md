@@ -237,14 +237,23 @@ Guard behaviour:
 ### Environment-independent URLs and metadata
 
 Runtime navigation and auth never reference a fixed domain. `VITE_SITE_URL` is
-optional and used only to make the Open Graph image URL absolute; unset,
+optional and used for canonical links, Open Graph URLs and the sitemap; unset,
 metadata stays relative, so self-hosted builds need no domain configuration.
+When it is set, it also defines the production host: requests on any other host
+receive `X-Robots-Tag: noindex` so preview deployments are not indexed. Without
+it, localhost and known preview-hosting zones are still excluded.
 
+- `/` is a server-rendered public landing page (features, open-source links,
+  Google sign-in); `/privacy` and `/terms` are public and server-rendered too.
+- Public pages set descriptive titles, descriptions, canonical links, Open
+  Graph/Twitter metadata and WebSite/WebApplication JSON-LD.
 - Root default title: `FinLedger — Personal Finance Manager`.
 - Page titles: `<Page> · FinLedger`; route heads override title/description.
-- Authenticated routes inherit `robots: noindex, nofollow`; `/`, `/login` and
+- Authenticated routes inherit `robots: noindex, nofollow`; `/login` and
   `/restricted` also set `noindex`.
-- `robots.txt` disallows application paths. This is **not** an authorization
+- `/robots.txt` and `/sitemap.xml` are server routes: robots disallows
+  application paths and lists the sitemap, and the sitemap is absolute from
+  `VITE_SITE_URL` or the request origin. Neither is an authorization
   mechanism: PostgreSQL RLS and `private.is_allowed()` remain the only access
   control.
 

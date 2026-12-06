@@ -1,19 +1,29 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { canonicalHref, socialUrl } from "@/lib/seo";
+
+const TITLE = "Terms of use · FinLedger";
+const DESCRIPTION =
+  "The terms that apply when you use FinLedger: purpose, responsibilities, availability and account termination.";
 
 export const Route = createFileRoute("/terms")({
-  head: () => ({
-    meta: [
-      { title: "Terms of use · FinLedger" },
-      {
-        name: "description",
-        content:
-          "The terms that apply when you use FinLedger: purpose, responsibilities, availability and account termination.",
-      },
-      { property: "og:title", content: "Terms of use · FinLedger" },
-      { property: "og:type", content: "website" },
-    ],
-  }),
+  head: () => {
+    const ogUrl = socialUrl("/terms");
+    return {
+      meta: [
+        { title: TITLE },
+        { name: "description", content: DESCRIPTION },
+        { property: "og:title", content: TITLE },
+        { property: "og:description", content: DESCRIPTION },
+        { property: "og:type", content: "website" },
+        ...(ogUrl ? [{ property: "og:url", content: ogUrl }] : []),
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: TITLE },
+        { name: "twitter:description", content: DESCRIPTION },
+      ],
+      links: [{ rel: "canonical", href: canonicalHref("/terms") }],
+    };
+  },
   component: TermsPage,
 });
 

@@ -158,6 +158,7 @@ function PlanningPage() {
 
   const rulesSearch = {
     page: 1,
+    sort: "recent" as const,
     tab: "rules" as const,
     q: "",
     from: "",
